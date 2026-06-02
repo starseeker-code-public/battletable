@@ -1,7 +1,16 @@
+import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useSavedBoardsStore } from "@/store/savedBoardsStore";
 import { useCanvasStore } from "@/store/canvasStore";
 import { formatDistanceToNow } from "date-fns";
+import {
+  BOARD_SORT_LABEL,
+  filterBoardsByName,
+  sortBoards,
+  type BoardSortKey,
+} from "@/lib/boardListing";
+
+const SORT_KEYS: BoardSortKey[] = ["recent", "name", "tokens", "terrain"];
 
 export const BoardsPage = () => {
   const boards = useSavedBoardsStore((s) => s.boards);
@@ -11,6 +20,14 @@ export const BoardsPage = () => {
   const removeBoard = useSavedBoardsStore((s) => s.remove);
   const loadBoardIntoCanvas = useCanvasStore((s) => s.loadBoard);
   const navigate = useNavigate();
+
+  const [query, setQuery] = useState("");
+  const [sortKey, setSortKey] = useState<BoardSortKey>("recent");
+
+  const visibleBoards = useMemo(
+    () => sortBoards(filterBoardsByName(boards, query), sortKey),
+    [boards, query, sortKey],
+  );
 
   return (
     <div className="flex flex-1 flex-col overflow-y-auto p-6 text-slate-200">
@@ -26,6 +43,40 @@ export const BoardsPage = () => {
         </p>
       ) : null}
 
+      {ready && boards.length > 0 ? (
+        <div
+          className="mt-4 flex flex-wrap items-center gap-2"
+          data-testid="boards-controls"
+        >
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search by name…"
+            aria-label="Search saved boards"
+            className="w-64 rounded-md bg-slate-800 px-2 py-1 text-sm text-slate-100 ring-1 ring-slate-700 focus:ring-amber-400"
+          />
+          <label className="flex items-center gap-2 text-xs text-slate-400">
+            Sort
+            <select
+              value={sortKey}
+              onChange={(e) => setSortKey(e.target.value as BoardSortKey)}
+              aria-label="Sort saved boards"
+              className="rounded-md bg-slate-800 px-2 py-1 text-sm text-slate-100 ring-1 ring-slate-700"
+            >
+              {SORT_KEYS.map((k) => (
+                <option key={k} value={k}>
+                  {BOARD_SORT_LABEL[k]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <span className="ml-auto text-[11px] text-slate-500" data-testid="boards-count">
+            {visibleBoards.length} of {boards.length}
+          </span>
+        </div>
+      ) : null}
+
       {error ? (
         <div className="mt-6 rounded-md bg-red-900/40 p-6 text-sm text-red-200">{error}</div>
       ) : !ready ? (
@@ -36,9 +87,13 @@ export const BoardsPage = () => {
         <div className="mt-6 rounded-md bg-slate-900/60 p-6 text-sm text-slate-400">
           You haven't saved a board yet.
         </div>
+      ) : visibleBoards.length === 0 ? (
+        <div className="mt-6 rounded-md bg-slate-900/60 p-6 text-sm text-slate-400">
+          No boards match "{query}".
+        </div>
       ) : (
         <ul className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {boards.map((b) => (
+          {visibleBoards.map((b) => (
             <li key={b.id} className="rounded-lg border border-slate-800 bg-slate-900/60 p-3">
               {b.thumbnail ? (
                 <img
@@ -63,13 +118,7 @@ export const BoardsPage = () => {
                 <button
                   type="button"
                   onClick={() => {
-                    loadBoardIntoCanvas(
-                      b.config,
-                      b.tokens,
-                      b.terrain,
-                      b.background,
-                      b.id,
-                    );
+                    loadBoardIntoCanvas(b.config, b.tokens, b.terrain, b.background, b.id);
                     navigate("/board");
                   }}
                   className="flex-1 rounded-md bg-sky-600 px-2 py-1 text-xs text-white hover:bg-sky-500"

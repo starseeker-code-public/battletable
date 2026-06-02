@@ -4,6 +4,7 @@ import { RouterProvider } from "react-router-dom";
 import { router } from "./routes";
 import { registerServiceWorker } from "./pwa";
 import { initSavedBoardsStore } from "./store/savedBoardsStore";
+import { initAutoSave } from "./lib/autoSave";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import "./index.css";
 
@@ -22,3 +23,4 @@ createRoot(rootEl).render(
 
 registerServiceWorker();
 void initSavedBoardsStore();
+initAutoSave();

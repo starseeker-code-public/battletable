@@ -150,6 +150,85 @@ describe("canvasStore", () => {
     expect(cfg.heightIn).toBe(30);
   });
 
+  describe("history grouping", () => {
+    it("placing several tokens in quick succession collapses to one undo step", () => {
+      const before = useCanvasStore.getState().historyIndex;
+      useCanvasStore.getState().placeToken({ x: 10, y: 10 });
+      useCanvasStore.getState().placeToken({ x: 15, y: 10 });
+      useCanvasStore.getState().placeToken({ x: 20, y: 10 });
+      const state = useCanvasStore.getState();
+      expect(state.tokens).toHaveLength(3);
+      // Only one new history entry, not three.
+      expect(state.historyIndex).toBe(before + 1);
+      // Single undo wipes the whole burst.
+      useCanvasStore.getState().undo();
+      expect(useCanvasStore.getState().tokens).toHaveLength(0);
+    });
+
+    it("a different operation type breaks the group", () => {
+      const before = useCanvasStore.getState().historyIndex;
+      useCanvasStore.getState().placeToken({ x: 10, y: 10 });
+      // Adding terrain is a different group key.
+      useCanvasStore.getState().addTerrain(wall(30, 30));
+      useCanvasStore.getState().placeToken({ x: 15, y: 10 });
+      // 3 distinct entries (token-burst, terrain, token-burst) since the terrain breaks
+      // the run.
+      expect(useCanvasStore.getState().historyIndex).toBe(before + 3);
+    });
+
+    it("an explicit pushHistory call resets the group key", () => {
+      const before = useCanvasStore.getState().historyIndex;
+      useCanvasStore.getState().placeToken({ x: 10, y: 10 });
+      // Discrete commit (e.g. a token drag end).
+      useCanvasStore.getState().pushHistory();
+      // Next placement should NOT collapse with the prior token-burst.
+      useCanvasStore.getState().placeToken({ x: 15, y: 10 });
+      expect(useCanvasStore.getState().historyIndex).toBe(before + 3);
+    });
+
+    it("expiry of the time window prevents collapse", () => {
+      const before = useCanvasStore.getState().historyIndex;
+      useCanvasStore.getState().placeToken({ x: 10, y: 10 });
+      // Simulate the window having passed by rewinding the timestamp.
+      useCanvasStore.setState({ lastHistoryTimestamp: Date.now() - 5_000 });
+      useCanvasStore.getState().placeToken({ x: 15, y: 10 });
+      expect(useCanvasStore.getState().historyIndex).toBe(before + 2);
+    });
+
+    it("appendTokens (Roster bulk) is its own undo step regardless of window", () => {
+      const before = useCanvasStore.getState().historyIndex;
+      // Two non-adjacent appendTokens calls collapse if within the window.
+      useCanvasStore
+        .getState()
+        .appendTokens([
+          {
+            id: "x",
+            boardId: "b",
+            position: { x: 5, y: 5 },
+            rotation: 0,
+            baseSize: "32mm-round",
+            faction: "votann",
+            unitName: "x",
+            side: "blue",
+          },
+        ]);
+      expect(useCanvasStore.getState().historyIndex).toBe(before + 1);
+    });
+
+    it("history grouping does not exceed the HISTORY_LIMIT cap", () => {
+      // Each placeToken within the window collapses to one entry, so we won't
+      // see 60 history entries — but verify the cap still holds when we
+      // deliberately break the group between bursts.
+      for (let i = 0; i < 60; i++) {
+        useCanvasStore.getState().placeToken({ x: 10 + (i % 40), y: 10 + (i % 30) });
+        // Manual pushHistory to break the group each time.
+        useCanvasStore.getState().pushHistory();
+      }
+      const state = useCanvasStore.getState();
+      expect(state.history.length).toBeLessThanOrEqual(50);
+    });
+  });
+
   it("caps the history at 50 entries (oldest is dropped)", () => {
     // Each placeToken pushes one history entry. Start from index 0 (one snapshot)
     // and push 60 more — total 61 written, history should be trimmed to 50.

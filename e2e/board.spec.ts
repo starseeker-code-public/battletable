@@ -121,21 +121,120 @@ test.describe("BattleTable smoke", () => {
     await waitForTerrain(page, 3);
   });
 
-  test("toolbar undo / redo round-trips", async ({ page }) => {
+  test("save-over updates the existing entry in place (no duplicate)", async ({ page }) => {
+    await page.goto("/");
+
+    // Place 2 tokens, then save as a new board.
+    await clickGridPattern(page, 2, "place-token", "top");
+    await waitForTokens(page, 2);
+    await page.keyboard.press("v"); // back to Select
+
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    const saveDialog = page.getByRole("dialog");
+    await expect(saveDialog).toBeVisible();
+    const nameInput = saveDialog.getByRole("textbox");
+    await nameInput.fill("E2E Save-Over");
+    await saveDialog.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(saveDialog).toBeHidden();
+
+    // Reload to flush in-memory state, then load the saved board so the
+    // canvas store gets a sourceId.
+    await page.reload();
+    await waitForTokens(page, 0);
+    await page.getByRole("button", { name: "Load", exact: true }).click();
+    let loadDialog = page.getByRole("dialog");
+    await expect(loadDialog).toBeVisible();
+    await loadDialog.getByRole("button", { name: "Load", exact: true }).first().click();
+    await waitForTokens(page, 2);
+
+    // Add one more token, then re-save using "Update existing".
+    await clickGridPattern(page, 1, "place-token", "bottom");
+    await waitForTokens(page, 3);
+    await page.keyboard.press("v");
+
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    const updateDialog = page.getByRole("dialog");
+    await expect(updateDialog).toBeVisible();
+    // The "Update existing" button is only present when a source id is loaded.
+    await updateDialog.getByRole("button", { name: /update existing/i }).click();
+    await expect(updateDialog).toBeHidden();
+
+    // Reload and confirm there is still exactly ONE board called "E2E Save-Over".
+    await page.reload();
+    await waitForTokens(page, 0);
+    await page.getByRole("button", { name: "Load", exact: true }).click();
+    loadDialog = page.getByRole("dialog");
+    await expect(loadDialog).toBeVisible();
+    await expect(loadDialog.getByText("E2E Save-Over")).toHaveCount(1);
+
+    // Loading should restore 3 tokens (the update persisted).
+    await loadDialog.getByRole("button", { name: "Load", exact: true }).first().click();
+    await waitForTokens(page, 3);
+  });
+
+  test("Saved-boards page filters by search query", async ({ page }) => {
+    await page.goto("/");
+
+    // Save two boards with distinct names so we can search between them.
+    const saveOne = async (boardName: string) => {
+      await clickGridPattern(page, 1, "place-token", "top");
+      await page.keyboard.press("v");
+      await page.getByRole("button", { name: "Save", exact: true }).click();
+      const d = page.getByRole("dialog");
+      await expect(d).toBeVisible();
+      const input = d.getByRole("textbox");
+      await input.fill(boardName);
+      // Use the green Save button (works whether or not a source is loaded).
+      const greenSave = d.getByRole("button", { name: /^(Save|Save as new)$/ });
+      await greenSave.click();
+      await expect(d).toBeHidden();
+      // Start fresh for the next save. The confirm appears only when there
+      // are tokens/terrain on the board.
+      page.once("dialog", (d2) => void d2.accept());
+      await page.getByRole("button", { name: "New", exact: true }).click();
+      await waitForTokens(page, 0);
+    };
+
+    await saveOne("Hellblastered Hills");
+    await saveOne("Sector Mechanicus alpha");
+
+    // Navigate to the Saved page.
+    await page.getByRole("link", { name: "Saved" }).click();
+    const controls = page.getByTestId("boards-controls");
+    await expect(controls).toBeVisible();
+    await expect(page.getByTestId("boards-count")).toHaveText("2 of 2");
+
+    // Filter to one entry — "Hellb" only matches "Hellblastered Hills".
+    await page.getByLabel("Search saved boards").fill("Hellb");
+    await expect(page.getByTestId("boards-count")).toHaveText("1 of 2");
+    await expect(page.getByText("Hellblastered Hills")).toBeVisible();
+    await expect(page.getByText("Sector Mechanicus alpha")).toBeHidden();
+
+    // Filter to nothing.
+    await page.getByLabel("Search saved boards").fill("xenos");
+    await expect(page.getByText(/No boards match/)).toBeVisible();
+
+    // Clear filter restores the full set.
+    await page.getByLabel("Search saved boards").fill("");
+    await expect(page.getByTestId("boards-count")).toHaveText("2 of 2");
+  });
+
+  test("undo / redo round-trips a token burst as a single grouped step", async ({
+    page,
+  }) => {
     await page.goto("/");
     await waitForTokens(page, 0);
 
+    // Placing 3 tokens in quick succession collapses into one undo entry
+    // (Phase 11 history-grouping change). The burst-as-one-step is the
+    // user-facing contract worth pinning here.
     await clickGridPattern(page, 3, "place-token");
     await waitForTokens(page, 3);
 
-    // Two undos.
     await page.keyboard.press("Control+z");
-    await waitForTokens(page, 2);
-    await page.keyboard.press("Control+z");
-    await waitForTokens(page, 1);
+    await waitForTokens(page, 0);
 
-    // Redo brings them back.
     await page.keyboard.press("Control+Shift+z");
-    await waitForTokens(page, 2);
+    await waitForTokens(page, 3);
   });
 });

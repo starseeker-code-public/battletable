@@ -1,14 +1,17 @@
 import { useMemo } from "react";
 import { useSettingsStore } from "@/store/settingsStore";
 import { validateRosterHost } from "@/lib/rosterApi";
+import { AUTOSAVE_DEBOUNCE_MS, AUTOSAVE_DRAFT_NAME } from "@/lib/autoSave";
 
 export const SettingsPage = () => {
   const rosterHost = useSettingsStore((s) => s.rosterHost);
   const rosterToken = useSettingsStore((s) => s.rosterToken);
   const useMockRoster = useSettingsStore((s) => s.useMockRoster);
+  const autoSaveEnabled = useSettingsStore((s) => s.autoSaveEnabled);
   const setRosterHost = useSettingsStore((s) => s.setRosterHost);
   const setRosterToken = useSettingsStore((s) => s.setRosterToken);
   const setUseMockRoster = useSettingsStore((s) => s.setUseMockRoster);
+  const setAutoSaveEnabled = useSettingsStore((s) => s.setAutoSaveEnabled);
 
   const hostError = useMemo(() => {
     if (rosterHost.trim() === "") return null;
@@ -79,6 +82,27 @@ export const SettingsPage = () => {
             className="accent-amber-500"
           />
           Use sample data instead of calling Roster
+        </label>
+      </section>
+
+      <section className="space-y-2 rounded-md bg-slate-900/60 p-4 text-sm">
+        <h2 className="text-sm font-semibold text-slate-100">Auto-save</h2>
+        <p className="text-xs text-slate-400">
+          When enabled, BattleTable saves the canvas to IndexedDB about{" "}
+          {Math.round(AUTOSAVE_DEBOUNCE_MS / 1000)} seconds after each change.
+          If you've already saved or loaded a board it's updated in place;
+          otherwise it creates a single shared draft named{" "}
+          <code>{AUTOSAVE_DRAFT_NAME}</code> that subsequent edits keep
+          updating until you explicitly save with a real name.
+        </p>
+        <label className="flex items-center gap-2 text-xs">
+          <input
+            type="checkbox"
+            checked={autoSaveEnabled}
+            onChange={(e) => setAutoSaveEnabled(e.target.checked)}
+            className="accent-amber-500"
+          />
+          Auto-save changes
         </label>
       </section>
 

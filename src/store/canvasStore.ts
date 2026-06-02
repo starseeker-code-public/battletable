@@ -23,6 +23,14 @@ const HISTORY_LIMIT = 50;
 const DEFAULT_PX_PER_INCH = 14;
 const DEFAULT_GRID_INCHES = 6;
 
+/**
+ * Time window (ms) inside which two successive grouped pushes with the same
+ * group key collapse into a single undo step. Tuned so that placing tokens
+ * one-after-the-other reads as one logical action, but a deliberate pause
+ * between unrelated edits stays separate.
+ */
+export const HISTORY_GROUP_WINDOW_MS = 600;
+
 const now = (): number => Date.now();
 
 const createBoardConfig = (
@@ -112,6 +120,10 @@ export interface CanvasStore {
 
   history: CanvasSnapshot[];
   historyIndex: number;
+  /** Group key of the most recent grouped push, or null if the last push was immediate. */
+  lastHistoryGroup: string | null;
+  /** Timestamp of the most recent push, used to gate group-collapse. */
+  lastHistoryTimestamp: number;
 
   setTool: (tool: CanvasTool) => void;
   setZoom: (z: number) => void;
@@ -173,6 +185,13 @@ export interface CanvasStore {
   cancelMovement: () => void;
 
   pushHistory: () => void;
+  /**
+   * Push a snapshot tagged with a group key. If the previous push had the
+   * same group key within HISTORY_GROUP_WINDOW_MS, the existing snapshot is
+   * REPLACED with the new state instead of a new entry being appended.
+   * Lets a burst of token placements collapse into a single undo step.
+   */
+  pushHistoryGrouped: (group: string, windowMs?: number) => void;
   undo: () => void;
   redo: () => void;
   resetBoard: (size?: BoardSize, name?: string) => void;
@@ -236,6 +255,8 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
 
   history: [snapshotOf([], [])],
   historyIndex: 0,
+  lastHistoryGroup: null,
+  lastHistoryTimestamp: 0,
 
   setTool: (tool) =>
     set((s) => ({
@@ -405,7 +426,7 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
       label: draft.label,
     };
     set({ tokens: [...state.tokens, token] });
-    get().pushHistory();
+    get().pushHistoryGrouped("place-token");
     return token;
   },
 
@@ -449,7 +470,9 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
     const state = get();
     const rebound = tokens.map((t) => ({ ...t, boardId: state.boardConfig.id }));
     set({ tokens: [...state.tokens, ...rebound] });
-    get().pushHistory();
+    // Roster imports drop N tokens in one call; treat the whole batch as
+    // one undo step that survives even outside the time window.
+    get().pushHistoryGrouped("append-tokens");
   },
 
   duplicateToken: (id) => {
@@ -467,7 +490,7 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
     );
     const copy: Token = { ...original, id: ulid(), position: newPosition };
     set({ tokens: [...state.tokens, copy], selectedTokenIds: [copy.id] });
-    get().pushHistory();
+    get().pushHistoryGrouped("duplicate-token");
   },
 
   addTerrain: (data) => {
@@ -478,7 +501,7 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
       boardId: state.boardConfig.id,
     };
     set({ terrain: [...state.terrain, terrain] });
-    get().pushHistory();
+    get().pushHistoryGrouped("add-terrain");
     return terrain;
   },
 
@@ -559,7 +582,44 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
     set({
       history: next,
       historyIndex: next.length - 1,
+      lastHistoryGroup: null,
+      lastHistoryTimestamp: now(),
       boardConfig: { ...state.boardConfig, updatedAt: now() },
+    });
+  },
+
+  pushHistoryGrouped: (group, windowMs) => {
+    const state = get();
+    const window = windowMs ?? HISTORY_GROUP_WINDOW_MS;
+    const ts = now();
+    const canCollapse =
+      state.lastHistoryGroup === group &&
+      ts - state.lastHistoryTimestamp <= window &&
+      state.historyIndex === state.history.length - 1;
+
+    const snapshot = snapshotOf(state.tokens, state.terrain);
+    if (canCollapse) {
+      // Replace the top-of-stack snapshot in place so undo skips the burst.
+      const next = state.history.slice(0, state.historyIndex);
+      next.push(snapshot);
+      set({
+        history: next,
+        historyIndex: next.length - 1,
+        lastHistoryTimestamp: ts,
+        boardConfig: { ...state.boardConfig, updatedAt: ts },
+      });
+      return;
+    }
+    const trimmed = state.history.slice(0, state.historyIndex + 1);
+    trimmed.push(snapshot);
+    const overflow = Math.max(0, trimmed.length - HISTORY_LIMIT);
+    const next = overflow > 0 ? trimmed.slice(overflow) : trimmed;
+    set({
+      history: next,
+      historyIndex: next.length - 1,
+      lastHistoryGroup: group,
+      lastHistoryTimestamp: ts,
+      boardConfig: { ...state.boardConfig, updatedAt: ts },
     });
   },
 
@@ -611,6 +671,8 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
       calibrationPoints: null,
       history: [snapshotOf([], [])],
       historyIndex: 0,
+      lastHistoryGroup: null,
+      lastHistoryTimestamp: 0,
     });
   },
 
@@ -643,6 +705,8 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
       calibrationPoints: null,
       history: [snapshotOf(tokens, terrain)],
       historyIndex: 0,
+      lastHistoryGroup: null,
+      lastHistoryTimestamp: 0,
     });
   },
 }));
