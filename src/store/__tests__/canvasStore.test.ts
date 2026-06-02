@@ -172,6 +172,82 @@ describe("canvasStore", () => {
     expect(state.terrain.length).toBe(1);
   });
 
+  describe("background image", () => {
+    const stubBackground = () => ({
+      dataUrl: "data:image/png;base64,iVBOR",
+      pixelWidth: 1200,
+      pixelHeight: 800,
+      position: { x: 0, y: 0 },
+      inchesPerImagePixel: 0.05,
+      opacity: 0.5,
+    });
+
+    it("setBackground stores the image and pushes history", () => {
+      const before = useCanvasStore.getState().historyIndex;
+      useCanvasStore.getState().setBackground(stubBackground());
+      const state = useCanvasStore.getState();
+      expect(state.background).not.toBeNull();
+      expect(state.background?.opacity).toBeCloseTo(0.5);
+      expect(state.historyIndex).toBe(before + 1);
+    });
+
+    it("updateBackground edits transient fields without pushing history", () => {
+      useCanvasStore.getState().setBackground(stubBackground());
+      const before = useCanvasStore.getState().historyIndex;
+      useCanvasStore.getState().updateBackground({ opacity: 0.2 });
+      useCanvasStore.getState().updateBackground({ opacity: 0.3 });
+      const state = useCanvasStore.getState();
+      expect(state.background?.opacity).toBeCloseTo(0.3);
+      expect(state.historyIndex).toBe(before);
+    });
+
+    it("finishCalibration rescales the image and pushes history", () => {
+      useCanvasStore.getState().setBackground(stubBackground());
+      useCanvasStore.getState().startCalibration();
+      useCanvasStore.getState().addCalibrationPoint({ x: 0, y: 0 });
+      useCanvasStore.getState().addCalibrationPoint({ x: 10, y: 0 });
+      const before = useCanvasStore.getState().historyIndex;
+      const ok = useCanvasStore.getState().finishCalibration(20);
+      expect(ok).toBe(true);
+      const state = useCanvasStore.getState();
+      // 10" apparent should become 20" real → ratio doubles from 0.05 → 0.10.
+      expect(state.background?.inchesPerImagePixel).toBeCloseTo(0.1);
+      expect(state.calibrationPoints).toBeNull();
+      expect(state.historyIndex).toBe(before + 1);
+    });
+
+    it("finishCalibration is a no-op if fewer than two points were picked", () => {
+      useCanvasStore.getState().setBackground(stubBackground());
+      useCanvasStore.getState().startCalibration();
+      useCanvasStore.getState().addCalibrationPoint({ x: 0, y: 0 });
+      const ok = useCanvasStore.getState().finishCalibration(20);
+      expect(ok).toBe(false);
+    });
+
+    it("addCalibrationPoint silently drops the third point", () => {
+      useCanvasStore.getState().setBackground(stubBackground());
+      useCanvasStore.getState().startCalibration();
+      useCanvasStore.getState().addCalibrationPoint({ x: 0, y: 0 });
+      useCanvasStore.getState().addCalibrationPoint({ x: 10, y: 0 });
+      useCanvasStore.getState().addCalibrationPoint({ x: 20, y: 0 });
+      expect(useCanvasStore.getState().calibrationPoints).toHaveLength(2);
+    });
+
+    it("cancelCalibration clears the in-progress points", () => {
+      useCanvasStore.getState().setBackground(stubBackground());
+      useCanvasStore.getState().startCalibration();
+      useCanvasStore.getState().addCalibrationPoint({ x: 1, y: 1 });
+      useCanvasStore.getState().cancelCalibration();
+      expect(useCanvasStore.getState().calibrationPoints).toBeNull();
+    });
+
+    it("resetBoard wipes the background image", () => {
+      useCanvasStore.getState().setBackground(stubBackground());
+      useCanvasStore.getState().resetBoard();
+      expect(useCanvasStore.getState().background).toBeNull();
+    });
+  });
+
   it("replaceTerrain swaps the terrain set and pushes one history entry", () => {
     useCanvasStore.getState().addTerrain(wall(10, 10));
     const before = useCanvasStore.getState().historyIndex;

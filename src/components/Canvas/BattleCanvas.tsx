@@ -13,6 +13,8 @@ import { MeasureLine } from "./MeasureLine";
 import { LosRays } from "./LosRays";
 import { ChargeRange } from "./ChargeRange";
 import { ObjectiveRanges } from "./ObjectiveRanges";
+import { BackgroundImageLayer } from "./BackgroundImageLayer";
+import { CalibrationMarkers } from "./CalibrationMarkers";
 import { circleToPolygon, rectToPolygon, vDistance } from "@/lib/geometry";
 import { clampToBoard, snapPoint } from "@/lib/snap";
 import { computeLos } from "@/lib/los";
@@ -52,6 +54,9 @@ export const BattleCanvas = forwardRef<BattleCanvasHandle>((_props, ref) => {
   const showLosRays = useCanvasStore((s) => s.showLosRays);
   const showChargeRange = useCanvasStore((s) => s.showChargeRange);
   const showObjectiveRanges = useCanvasStore((s) => s.showObjectiveRanges);
+  const background = useCanvasStore((s) => s.background);
+  const calibrationPoints = useCanvasStore((s) => s.calibrationPoints);
+  const addCalibrationPoint = useCanvasStore((s) => s.addCalibrationPoint);
 
   const placeToken = useCanvasStore((s) => s.placeToken);
   const addTerrain = useCanvasStore((s) => s.addTerrain);
@@ -184,6 +189,12 @@ export const BattleCanvas = forwardRef<BattleCanvasHandle>((_props, ref) => {
       const p = pointerInches();
       if (!p) return;
 
+      // Calibration consumes clicks anywhere on the canvas while active.
+      if (calibrationPoints != null && calibrationPoints.length < 2) {
+        addCalibrationPoint(p);
+        return;
+      }
+
       if (tool === "select" && clickedEmpty) {
         clearSelection();
       } else if (tool === "place-token" && clickedEmpty) {
@@ -225,6 +236,8 @@ export const BattleCanvas = forwardRef<BattleCanvasHandle>((_props, ref) => {
       finishPolygon,
       placeTerrainAt,
       startMeasure,
+      calibrationPoints,
+      addCalibrationPoint,
     ],
   );
 
@@ -324,6 +337,9 @@ export const BattleCanvas = forwardRef<BattleCanvasHandle>((_props, ref) => {
       >
         <Layer x={offsetX} y={offsetY} listening={false}>
           <BoardBackground widthPx={widthPx} heightPx={heightPx} />
+          {background ? (
+            <BackgroundImageLayer background={background} pxPerInch={pxPerInch} />
+          ) : null}
           <Grid
             widthIn={boardConfig.widthIn}
             heightIn={boardConfig.heightIn}
@@ -392,6 +408,12 @@ export const BattleCanvas = forwardRef<BattleCanvasHandle>((_props, ref) => {
             pxPerInch={pxPerInch}
           />
         </Layer>
+
+        {calibrationPoints != null ? (
+          <Layer x={offsetX} y={offsetY} listening={false}>
+            <CalibrationMarkers points={calibrationPoints} pxPerInch={pxPerInch} />
+          </Layer>
+        ) : null}
       </Stage>
 
       <div className="pointer-events-none absolute bottom-2 left-2 rounded bg-slate-900/85 px-2 py-1 text-xs text-slate-200">

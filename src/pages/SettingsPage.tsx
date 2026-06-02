@@ -126,6 +126,9 @@ export const SettingsPage = () => {
             <kbd className="rounded bg-slate-800 px-1">O</kbd> Mission dialog
           </li>
           <li>
+            <kbd className="rounded bg-slate-800 px-1">P</kbd> Photo overlay
+          </li>
+          <li>
             <kbd className="rounded bg-slate-800 px-1">Del</kbd> Delete selection
           </li>
           <li>

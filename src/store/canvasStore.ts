@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { ulid } from "ulid";
 import type {
+  BackgroundImage,
   BoardConfig,
   BoardSize,
   CanvasSnapshot,
@@ -15,6 +16,7 @@ import { BASE_SIZE_IN, BOARD_SIZE_DIMENSIONS } from "@/types/board";
 import { clampToBoard } from "@/lib/snap";
 import { DEPLOYMENT_MAP_INDEX } from "@/data/missions";
 import { isMissionOverlay, missionToTerrain } from "@/lib/missions";
+import { recalibrateFromTwoPoints, repositionAroundAnchor } from "@/lib/background";
 
 const HISTORY_LIMIT = 50;
 const DEFAULT_PX_PER_INCH = 14;
@@ -85,6 +87,10 @@ export interface CanvasStore {
   activePrimaryId: string | null;
   showObjectiveRanges: boolean;
 
+  background: BackgroundImage | null;
+  /** Two-point calibration in progress (board-inch coords). */
+  calibrationPoints: Vec2[] | null;
+
   zoom: number;
   pan: Vec2;
   snapToGrid: boolean;
@@ -108,6 +114,13 @@ export interface CanvasStore {
   applyDeployment: (mapId: string) => void;
   clearDeployment: () => void;
   setActivePrimary: (id: string | null) => void;
+
+  setBackground: (background: BackgroundImage | null) => void;
+  updateBackground: (patch: Partial<BackgroundImage>) => void;
+  startCalibration: () => void;
+  addCalibrationPoint: (p: Vec2) => void;
+  cancelCalibration: () => void;
+  finishCalibration: (realInches: number) => boolean;
 
   setBoardSize: (size: BoardSize) => void;
   setBoardName: (name: string) => void;
@@ -149,6 +162,7 @@ export interface CanvasStore {
     config: BoardConfig,
     tokens: Token[],
     terrain: Terrain[],
+    background?: BackgroundImage | null,
   ) => void;
 }
 
@@ -185,6 +199,9 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
   activeDeploymentId: null,
   activePrimaryId: null,
   showObjectiveRanges: false,
+
+  background: null,
+  calibrationPoints: null,
 
   zoom: 1,
   pan: { x: 0, y: 0 },
@@ -254,6 +271,55 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
   },
 
   setActivePrimary: (id) => set({ activePrimaryId: id }),
+
+  setBackground: (background) => {
+    set({ background, calibrationPoints: null });
+    get().pushHistory();
+  },
+
+  updateBackground: (patch) => {
+    set((s) => (s.background ? { background: { ...s.background, ...patch } } : s));
+  },
+
+  startCalibration: () => set({ calibrationPoints: [] }),
+  addCalibrationPoint: (p) =>
+    set((s) => {
+      if (s.calibrationPoints == null) return s;
+      if (s.calibrationPoints.length >= 2) return s;
+      return { calibrationPoints: [...s.calibrationPoints, p] };
+    }),
+  cancelCalibration: () => set({ calibrationPoints: null }),
+  finishCalibration: (realInches) => {
+    const state = get();
+    if (!state.background) return false;
+    const pts = state.calibrationPoints;
+    if (!pts || pts.length !== 2) return false;
+    try {
+      const { newRatio, scaleFactor } = recalibrateFromTwoPoints(
+        pts[0],
+        pts[1],
+        realInches,
+        state.background.inchesPerImagePixel,
+      );
+      const newPosition = repositionAroundAnchor(
+        state.background.position,
+        pts[0],
+        scaleFactor,
+      );
+      set({
+        background: {
+          ...state.background,
+          inchesPerImagePixel: newRatio,
+          position: newPosition,
+        },
+        calibrationPoints: null,
+      });
+      get().pushHistory();
+      return true;
+    } catch {
+      return false;
+    }
+  },
 
   setBoardSize: (size) => {
     const dim = BOARD_SIZE_DIMENSIONS[size];
@@ -500,12 +566,14 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
       losTo: null,
       activeDeploymentId: null,
       activePrimaryId: null,
+      background: null,
+      calibrationPoints: null,
       history: [snapshotOf([], [])],
       historyIndex: 0,
     });
   },
 
-  loadBoard: (config, tokens, terrain) => {
+  loadBoard: (config, tokens, terrain, background) => {
     set({
       boardConfig: { ...config, updatedAt: now() },
       tokens: tokens.map((t) => ({ ...t, boardId: config.id })),
@@ -521,6 +589,8 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
       losTo: null,
       activeDeploymentId: null,
       activePrimaryId: null,
+      background: background ?? null,
+      calibrationPoints: null,
       history: [snapshotOf(tokens, terrain)],
       historyIndex: 0,
     });

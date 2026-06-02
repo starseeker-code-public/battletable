@@ -118,12 +118,27 @@ export interface CanvasSnapshot {
   timestamp: number;
 }
 
+export interface BackgroundImage {
+  /** Data URL (base64 PNG/JPEG). Persisted with the board. */
+  dataUrl: string;
+  /** Intrinsic image dimensions in image pixels (for sanity checks). */
+  pixelWidth: number;
+  pixelHeight: number;
+  /** Top-left of the image in board inches. */
+  position: Vec2;
+  /** Calibration: how many board-inches each image pixel represents. */
+  inchesPerImagePixel: number;
+  /** 0..1, render alpha. */
+  opacity: number;
+}
+
 export interface SavedBoard {
   id: string;
   name: string;
   config: BoardConfig;
   tokens: Token[];
   terrain: Terrain[];
+  background?: BackgroundImage;
   notes?: string;
   thumbnail?: string;
   createdAt: number;

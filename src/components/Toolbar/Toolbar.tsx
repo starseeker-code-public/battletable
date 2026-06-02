@@ -28,6 +28,7 @@ interface Props {
   onGenerator: () => void;
   onRoster: () => void;
   onMission: () => void;
+  onBackground: () => void;
 }
 
 export const Toolbar = ({
@@ -40,6 +41,7 @@ export const Toolbar = ({
   onGenerator,
   onRoster,
   onMission,
+  onBackground,
 }: Props) => {
   const tool = useCanvasStore((s) => s.tool);
   const setTool = useCanvasStore((s) => s.setTool);
@@ -175,6 +177,13 @@ export const Toolbar = ({
           className="rounded-md bg-cyan-600 px-2 py-1 text-xs text-slate-50 hover:bg-cyan-500"
         >
           Mission
+        </button>
+        <button
+          type="button"
+          onClick={onBackground}
+          className="rounded-md bg-indigo-600 px-2 py-1 text-xs text-slate-50 hover:bg-indigo-500"
+        >
+          Photo
         </button>
         <button
           type="button"

@@ -28,10 +28,10 @@ export const BoardsPage = () => {
                 <img
                   src={b.thumbnail}
                   alt=""
-                  className="mb-2 aspect-[4/3] w-full rounded border border-slate-800 object-cover"
+                  className="mb-2 aspect-4/3 w-full rounded border border-slate-800 object-cover"
                 />
               ) : (
-                <div className="mb-2 flex aspect-[4/3] w-full items-center justify-center rounded bg-slate-800 text-xs text-slate-500">
+                <div className="mb-2 flex aspect-4/3 w-full items-center justify-center rounded bg-slate-800 text-xs text-slate-500">
                   no preview
                 </div>
               )}
@@ -47,7 +47,7 @@ export const BoardsPage = () => {
                 <button
                   type="button"
                   onClick={() => {
-                    loadBoardIntoCanvas(b.config, b.tokens, b.terrain);
+                    loadBoardIntoCanvas(b.config, b.tokens, b.terrain, b.background);
                     navigate("/board");
                   }}
                   className="flex-1 rounded-md bg-sky-600 px-2 py-1 text-xs text-white hover:bg-sky-500"

@@ -8,6 +8,7 @@ import { ImportBoardDialog } from "@/components/BoardLibrary/ImportBoardDialog";
 import { GeneratorDialog } from "@/components/BoardLibrary/GeneratorDialog";
 import { RosterImportDialog } from "@/components/BoardLibrary/RosterImportDialog";
 import { MissionDialog } from "@/components/BoardLibrary/MissionDialog";
+import { BackgroundImageDialog } from "@/components/BoardLibrary/BackgroundImageDialog";
 import { useCanvasStore } from "@/store/canvasStore";
 import { serializeBoard, useSavedBoardsStore } from "@/store/savedBoardsStore";
 import type { SavedBoard } from "@/types/board";
@@ -18,6 +19,7 @@ export const BoardPage = () => {
   const boardConfig = useCanvasStore((s) => s.boardConfig);
   const tokens = useCanvasStore((s) => s.tokens);
   const terrain = useCanvasStore((s) => s.terrain);
+  const background = useCanvasStore((s) => s.background);
   const undo = useCanvasStore((s) => s.undo);
   const redo = useCanvasStore((s) => s.redo);
   const resetBoard = useCanvasStore((s) => s.resetBoard);
@@ -38,22 +40,23 @@ export const BoardPage = () => {
   const [generatorOpen, setGeneratorOpen] = useState(false);
   const [rosterOpen, setRosterOpen] = useState(false);
   const [missionOpen, setMissionOpen] = useState(false);
+  const [backgroundOpen, setBackgroundOpen] = useState(false);
 
   const handleSave = useCallback(
     (name: string) => {
       const stage = canvasRef.current?.getStage() ?? null;
       const thumb = stageThumbnail(stage, { width: 200, height: 147 }) ?? undefined;
-      saveBoard(name, boardConfig, tokens, terrain, undefined, thumb);
+      saveBoard(name, boardConfig, tokens, terrain, undefined, thumb, background);
       setSaveOpen(false);
     },
-    [boardConfig, tokens, terrain, saveBoard],
+    [boardConfig, tokens, terrain, background, saveBoard],
   );
 
   const handleLoad = useCallback(
     (id: string) => {
       const board = boards.find((b) => b.id === id);
       if (!board) return;
-      loadBoardIntoCanvas(board.config, board.tokens, board.terrain);
+      loadBoardIntoCanvas(board.config, board.tokens, board.terrain, board.background);
       setLoadOpen(false);
     },
     [boards, loadBoardIntoCanvas],
@@ -66,6 +69,7 @@ export const BoardPage = () => {
       config: boardConfig,
       tokens,
       terrain,
+      background: background ?? undefined,
       createdAt: boardConfig.createdAt,
       updatedAt: Date.now(),
     };
@@ -79,7 +83,7 @@ export const BoardPage = () => {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-  }, [boardConfig, tokens, terrain]);
+  }, [boardConfig, tokens, terrain, background]);
 
   const handleNew = useCallback(() => {
     if (tokens.length > 0 || terrain.length > 0) {
@@ -131,6 +135,7 @@ export const BoardPage = () => {
       else if (e.key === "l" || e.key === "L") setTool("los");
       else if (e.key === "h" || e.key === "H") setTool("pan");
       else if (e.key === "o" || e.key === "O") setMissionOpen((v) => !v);
+      else if (e.key === "p" || e.key === "P") setBackgroundOpen((v) => !v);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -148,6 +153,7 @@ export const BoardPage = () => {
         onGenerator={() => setGeneratorOpen(true)}
         onRoster={() => setRosterOpen(true)}
         onMission={() => setMissionOpen(true)}
+        onBackground={() => setBackgroundOpen(true)}
       />
       <div className="flex min-h-0 flex-1">
         <div className="flex min-h-0 flex-1 bg-slate-950">
@@ -182,6 +188,10 @@ export const BoardPage = () => {
       />
       <RosterImportDialog open={rosterOpen} onClose={() => setRosterOpen(false)} />
       <MissionDialog open={missionOpen} onClose={() => setMissionOpen(false)} />
+      <BackgroundImageDialog
+        open={backgroundOpen}
+        onClose={() => setBackgroundOpen(false)}
+      />
     </div>
   );
 };

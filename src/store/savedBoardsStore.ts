@@ -1,7 +1,13 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { ulid } from "ulid";
-import type { BoardConfig, SavedBoard, Terrain, Token } from "@/types/board";
+import type {
+  BackgroundImage,
+  BoardConfig,
+  SavedBoard,
+  Terrain,
+  Token,
+} from "@/types/board";
 
 const STORAGE_KEY = "battletable.boards";
 
@@ -14,6 +20,7 @@ export interface SavedBoardsStore {
     terrain: Terrain[],
     notes?: string,
     thumbnail?: string,
+    background?: BackgroundImage | null,
   ) => SavedBoard;
   update: (
     id: string,
@@ -27,7 +34,7 @@ export const useSavedBoardsStore = create<SavedBoardsStore>()(
   persist(
     (set, get) => ({
       boards: [],
-      save: (name, config, tokens, terrain, notes, thumbnail) => {
+      save: (name, config, tokens, terrain, notes, thumbnail, background) => {
         const now = Date.now();
         const board: SavedBoard = {
           id: ulid(),
@@ -38,6 +45,7 @@ export const useSavedBoardsStore = create<SavedBoardsStore>()(
             ...t,
             polygon: t.polygon.map((p) => ({ ...p })),
           })),
+          background: background ?? undefined,
           notes,
           thumbnail,
           createdAt: now,
@@ -68,6 +76,7 @@ export const useSavedBoardsStore = create<SavedBoardsStore>()(
               ...t,
               polygon: t.polygon.map((p) => ({ ...p })),
             })),
+            background: parsed.background ?? undefined,
             notes: parsed.notes,
             thumbnail: parsed.thumbnail,
             createdAt: now,
