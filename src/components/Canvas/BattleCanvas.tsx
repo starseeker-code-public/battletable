@@ -1,0 +1,371 @@
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { Stage, Layer } from "react-konva";
+import type Konva from "konva";
+import type { KonvaEventObject } from "konva/lib/Node";
+import { useCanvasStore } from "@/store/canvasStore";
+import { BASE_SIZE_IN, type Vec2 } from "@/types/board";
+import { BoardBackground } from "./BoardBackground";
+import { Grid } from "./Grid";
+import { Ruler } from "./Ruler";
+import { TokenShape } from "./TokenShape";
+import { TerrainShape } from "./TerrainShape";
+import { MeasureLine } from "./MeasureLine";
+import { circleToPolygon, rectToPolygon, vDistance } from "@/lib/geometry";
+import { clampToBoard, snapPoint } from "@/lib/snap";
+
+export interface BattleCanvasHandle {
+  getStage: () => Konva.Stage | null;
+}
+
+const RULER_GUTTER = 22;
+
+export const BattleCanvas = forwardRef<BattleCanvasHandle>((_props, ref) => {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<Konva.Stage>(null);
+  const [size, setSize] = useState({ w: 800, h: 600 });
+
+  useImperativeHandle(ref, () => ({ getStage: () => stageRef.current }), []);
+
+  const boardConfig = useCanvasStore((s) => s.boardConfig);
+  const tokens = useCanvasStore((s) => s.tokens);
+  const terrain = useCanvasStore((s) => s.terrain);
+  const tool = useCanvasStore((s) => s.tool);
+  const tokenDraft = useCanvasStore((s) => s.tokenDraft);
+  const terrainDraft = useCanvasStore((s) => s.terrainDraft);
+  const measureStart = useCanvasStore((s) => s.measureStart);
+  const measureEnd = useCanvasStore((s) => s.measureEnd);
+  const movementPath = useCanvasStore((s) => s.movementPath);
+  const movementTokenId = useCanvasStore((s) => s.movementTokenId);
+  const selectedTokenIds = useCanvasStore((s) => s.selectedTokenIds);
+  const selectedTerrainIds = useCanvasStore((s) => s.selectedTerrainIds);
+  const zoom = useCanvasStore((s) => s.zoom);
+  const pan = useCanvasStore((s) => s.pan);
+  const snapToGrid = useCanvasStore((s) => s.snapToGrid);
+  const showGrid = useCanvasStore((s) => s.showGrid);
+
+  const placeToken = useCanvasStore((s) => s.placeToken);
+  const addTerrain = useCanvasStore((s) => s.addTerrain);
+  const setZoom = useCanvasStore((s) => s.setZoom);
+  const setPan = useCanvasStore((s) => s.setPan);
+  const clearSelection = useCanvasStore((s) => s.clearSelection);
+  const startMeasure = useCanvasStore((s) => s.startMeasure);
+  const updateMeasure = useCanvasStore((s) => s.updateMeasure);
+  const endMeasure = useCanvasStore((s) => s.endMeasure);
+  const cancelMovement = useCanvasStore((s) => s.cancelMovement);
+
+  const [cursorIn, setCursorIn] = useState<Vec2 | null>(null);
+  const [polyDraft, setPolyDraft] = useState<Vec2[] | null>(null);
+
+  useEffect(() => {
+    if (!containerRef.current) return;
+    const el = containerRef.current;
+    const resize = () => setSize({ w: el.clientWidth, h: el.clientHeight });
+    resize();
+    const ro = new ResizeObserver(resize);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const pxPerInch = boardConfig.pxPerInch * zoom;
+  const widthPx = boardConfig.widthIn * pxPerInch;
+  const heightPx = boardConfig.heightIn * pxPerInch;
+
+  const stageWidth = size.w;
+  const stageHeight = size.h;
+
+  const offsetX = useMemo(
+    () => Math.max(RULER_GUTTER, (stageWidth - widthPx) / 2) + pan.x * pxPerInch,
+    [stageWidth, widthPx, pan.x, pxPerInch],
+  );
+  const offsetY = useMemo(
+    () => Math.max(RULER_GUTTER, (stageHeight - heightPx) / 2) + pan.y * pxPerInch,
+    [stageHeight, heightPx, pan.y, pxPerInch],
+  );
+
+  const stageToBoardInches = useCallback(
+    (sx: number, sy: number): Vec2 => ({
+      x: (sx - offsetX) / pxPerInch,
+      y: (sy - offsetY) / pxPerInch,
+    }),
+    [offsetX, offsetY, pxPerInch],
+  );
+
+  const pointerInches = useCallback((): Vec2 | null => {
+    const stage = stageRef.current;
+    if (!stage) return null;
+    const ptr = stage.getPointerPosition();
+    if (!ptr) return null;
+    return stageToBoardInches(ptr.x, ptr.y);
+  }, [stageToBoardInches]);
+
+  const placeTerrainAt = useCallback(
+    (p: Vec2) => {
+      if (terrainDraft.shape === "rectangle") {
+        const linear = terrainDraft.kind === "wall" || terrainDraft.kind === "hedge";
+        const w = linear ? 4 : 5;
+        const h = linear ? 0.5 : 4;
+        addTerrain({
+          kind: terrainDraft.kind,
+          polygon: rectToPolygon(w, h),
+          position: p,
+          rotation: 0,
+          heightTier: terrainDraft.heightTier,
+          blocksLos: terrainDraft.blocksLos,
+          providesCover: terrainDraft.providesCover,
+        });
+      } else if (terrainDraft.shape === "circle") {
+        const r = terrainDraft.kind === "objective-marker" ? 0.78 : 3;
+        addTerrain({
+          kind: terrainDraft.kind,
+          polygon: circleToPolygon(r),
+          position: p,
+          rotation: 0,
+          heightTier: terrainDraft.heightTier,
+          blocksLos: terrainDraft.blocksLos,
+          providesCover: terrainDraft.providesCover,
+        });
+      } else {
+        setPolyDraft((cur) => [...(cur ?? []), p]);
+      }
+    },
+    [addTerrain, terrainDraft],
+  );
+
+  const finishPolygon = useCallback(() => {
+    if (!polyDraft || polyDraft.length < 3) {
+      setPolyDraft(null);
+      return;
+    }
+    const cx = polyDraft.reduce((acc, q) => acc + q.x, 0) / polyDraft.length;
+    const cy = polyDraft.reduce((acc, q) => acc + q.y, 0) / polyDraft.length;
+    const local = polyDraft.map((q) => ({ x: q.x - cx, y: q.y - cy }));
+    addTerrain({
+      kind: terrainDraft.kind,
+      polygon: local,
+      position: { x: cx, y: cy },
+      rotation: 0,
+      heightTier: terrainDraft.heightTier,
+      blocksLos: terrainDraft.blocksLos,
+      providesCover: terrainDraft.providesCover,
+    });
+    setPolyDraft(null);
+  }, [polyDraft, addTerrain, terrainDraft]);
+
+  const onPointerDown = useCallback(
+    (e: KonvaEventObject<MouseEvent | TouchEvent>) => {
+      const stage = stageRef.current;
+      if (!stage) return;
+      const clickedEmpty = e.target === stage || e.target.getAttr("name") === "board-bg";
+      const p = pointerInches();
+      if (!p) return;
+
+      if (tool === "select" && clickedEmpty) {
+        clearSelection();
+      } else if (tool === "place-token" && clickedEmpty) {
+        let pos = p;
+        if (snapToGrid) pos = snapPoint(p, boardConfig.gridInches / 2);
+        const base = BASE_SIZE_IN[tokenDraft.baseSize];
+        pos = clampToBoard(
+          pos,
+          boardConfig.widthIn,
+          boardConfig.heightIn,
+          base.w / 2,
+          base.h / 2,
+        );
+        placeToken(pos);
+      } else if (tool === "place-terrain" && clickedEmpty) {
+        if (terrainDraft.shape === "polygon" && polyDraft && polyDraft.length >= 3) {
+          if (vDistance(polyDraft[0], p) < 1) {
+            finishPolygon();
+            return;
+          }
+        }
+        placeTerrainAt(p);
+      } else if (tool === "measure" && clickedEmpty) {
+        startMeasure(p);
+      }
+    },
+    [
+      pointerInches,
+      tool,
+      clearSelection,
+      snapToGrid,
+      tokenDraft.baseSize,
+      boardConfig.gridInches,
+      boardConfig.widthIn,
+      boardConfig.heightIn,
+      placeToken,
+      terrainDraft.shape,
+      polyDraft,
+      finishPolygon,
+      placeTerrainAt,
+      startMeasure,
+    ],
+  );
+
+  const onPointerMove = useCallback(() => {
+    const p = pointerInches();
+    if (!p) return;
+    setCursorIn(p);
+    if (tool === "measure" && measureStart) updateMeasure(p);
+  }, [pointerInches, tool, measureStart, updateMeasure]);
+
+  const onPointerUp = useCallback(() => {
+    if (tool === "measure" && measureStart) endMeasure();
+  }, [tool, measureStart, endMeasure]);
+
+  useEffect(() => {
+    if (tool !== "place-terrain" || terrainDraft.shape !== "polygon") setPolyDraft(null);
+  }, [tool, terrainDraft.shape]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        cancelMovement();
+        setPolyDraft(null);
+      }
+      if (e.key === "Enter" && polyDraft) finishPolygon();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [cancelMovement, finishPolygon, polyDraft]);
+
+  const onWheel = useCallback(
+    (e: KonvaEventObject<WheelEvent>) => {
+      e.evt.preventDefault();
+      const direction = e.evt.deltaY > 0 ? -1 : 1;
+      const factor = 1 + direction * 0.1;
+      setZoom(zoom * factor);
+    },
+    [setZoom, zoom],
+  );
+
+  const cursor = tool === "pan" ? "grab" : tool === "select" ? "default" : "crosshair";
+
+  return (
+    <div
+      ref={containerRef}
+      className="relative h-full w-full overflow-hidden"
+      style={{ cursor }}
+      data-testid="battle-canvas"
+    >
+      <Stage
+        ref={stageRef}
+        width={stageWidth}
+        height={stageHeight}
+        onMouseDown={onPointerDown}
+        onTouchStart={onPointerDown}
+        onMouseMove={onPointerMove}
+        onTouchMove={onPointerMove}
+        onMouseUp={onPointerUp}
+        onTouchEnd={onPointerUp}
+        onWheel={onWheel}
+        draggable={tool === "pan"}
+        onDragEnd={(e) => {
+          if (tool !== "pan") return;
+          const stage = e.target as Konva.Stage;
+          setPan({
+            x: (stage.x() - Math.max(RULER_GUTTER, (stageWidth - widthPx) / 2)) / pxPerInch,
+            y: (stage.y() - Math.max(RULER_GUTTER, (stageHeight - heightPx) / 2)) / pxPerInch,
+          });
+          stage.position({ x: 0, y: 0 });
+        }}
+      >
+        <Layer x={offsetX} y={offsetY} listening={false}>
+          <BoardBackground widthPx={widthPx} heightPx={heightPx} />
+          <Grid
+            widthIn={boardConfig.widthIn}
+            heightIn={boardConfig.heightIn}
+            pxPerInch={pxPerInch}
+            gridInches={boardConfig.gridInches}
+            visible={showGrid}
+          />
+        </Layer>
+
+        <Layer x={offsetX} y={offsetY}>
+          {terrain.map((t) => (
+            <TerrainShape
+              key={t.id}
+              terrain={t}
+              pxPerInch={pxPerInch}
+              selected={selectedTerrainIds.includes(t.id)}
+            />
+          ))}
+        </Layer>
+
+        <Layer x={offsetX} y={offsetY}>
+          {tokens.map((t) => (
+            <TokenShape
+              key={t.id}
+              token={t}
+              pxPerInch={pxPerInch}
+              selected={selectedTokenIds.includes(t.id)}
+            />
+          ))}
+        </Layer>
+
+        <Layer x={offsetX} y={offsetY} listening={false}>
+          {measureStart && measureEnd ? (
+            <MeasureLine start={measureStart} end={measureEnd} pxPerInch={pxPerInch} />
+          ) : null}
+          {movementPath && movementPath.length === 2 ? (
+            <MeasureLine
+              start={movementPath[0]}
+              end={movementPath[1]}
+              pxPerInch={pxPerInch}
+              maxLength={getMovementMax(tokens, movementTokenId)}
+            />
+          ) : null}
+        </Layer>
+
+        <Layer x={offsetX} y={offsetY - RULER_GUTTER + 4} listening={false}>
+          <Ruler
+            widthIn={boardConfig.widthIn}
+            heightIn={boardConfig.heightIn}
+            pxPerInch={pxPerInch}
+          />
+        </Layer>
+      </Stage>
+
+      <div className="pointer-events-none absolute bottom-2 left-2 rounded bg-slate-900/85 px-2 py-1 text-xs text-slate-200">
+        {cursorIn
+          ? `${cursorIn.x.toFixed(1)}", ${cursorIn.y.toFixed(1)}"`
+          : `${boardConfig.widthIn}" × ${boardConfig.heightIn}"`}
+        <span className="ml-2 text-slate-400">
+          grid {boardConfig.gridInches}" · {tokens.length} tokens · {terrain.length} terrain
+        </span>
+      </div>
+
+      {polyDraft && polyDraft.length > 0 ? (
+        <div className="pointer-events-auto absolute bottom-2 right-2 rounded bg-slate-900/90 px-2 py-1 text-xs text-slate-200">
+          Polygon: {polyDraft.length} pts
+          <button
+            type="button"
+            onClick={finishPolygon}
+            className="ml-2 rounded bg-amber-500 px-2 py-0.5 text-slate-900 hover:bg-amber-400"
+          >
+            Close (Enter)
+          </button>
+          <button
+            type="button"
+            onClick={() => setPolyDraft(null)}
+            className="ml-1 rounded bg-slate-700 px-2 py-0.5 hover:bg-slate-600"
+          >
+            Cancel (Esc)
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+});
+
+BattleCanvas.displayName = "BattleCanvas";
+
+const getMovementMax = (
+  tokens: Array<{ id: string; movement?: number }>,
+  tokenId: string | null,
+): number | undefined => {
+  if (!tokenId) return undefined;
+  const t = tokens.find((x) => x.id === tokenId);
+  return t?.movement;
+};

@@ -1,0 +1,410 @@
+import { create } from "zustand";
+import { ulid } from "ulid";
+import type {
+  BoardConfig,
+  BoardSize,
+  CanvasSnapshot,
+  CanvasTool,
+  PendingTerrainDraft,
+  PendingTokenDraft,
+  Terrain,
+  Token,
+  Vec2,
+} from "@/types/board";
+import { BASE_SIZE_IN, BOARD_SIZE_DIMENSIONS } from "@/types/board";
+import { clampToBoard } from "@/lib/snap";
+
+const HISTORY_LIMIT = 50;
+const DEFAULT_PX_PER_INCH = 14;
+const DEFAULT_GRID_INCHES = 6;
+
+const now = (): number => Date.now();
+
+const createBoardConfig = (
+  size: BoardSize = "60x44",
+  name = "Untitled board",
+): BoardConfig => {
+  const dim = BOARD_SIZE_DIMENSIONS[size];
+  return {
+    id: ulid(),
+    name,
+    size,
+    widthIn: dim.widthIn,
+    heightIn: dim.heightIn,
+    pxPerInch: DEFAULT_PX_PER_INCH,
+    gridInches: DEFAULT_GRID_INCHES,
+    createdAt: now(),
+    updatedAt: now(),
+  };
+};
+
+const defaultTokenDraft: PendingTokenDraft = {
+  faction: "votann",
+  unitName: "Hearthkyn Warriors",
+  baseSize: "32mm-round",
+  side: "blue",
+  movement: 5,
+  toughness: 5,
+  save: 4,
+  wounds: 2,
+};
+
+const defaultTerrainDraft: PendingTerrainDraft = {
+  shape: "rectangle",
+  kind: "ruin",
+  heightTier: 2,
+  blocksLos: true,
+  providesCover: true,
+};
+
+export interface CanvasStore {
+  boardConfig: BoardConfig;
+  tokens: Token[];
+  terrain: Terrain[];
+
+  tool: CanvasTool;
+  selectedTokenIds: string[];
+  selectedTerrainIds: string[];
+
+  tokenDraft: PendingTokenDraft;
+  terrainDraft: PendingTerrainDraft;
+
+  measureStart?: Vec2;
+  measureEnd?: Vec2;
+  movementPath: Vec2[] | null;
+  movementTokenId: string | null;
+
+  zoom: number;
+  pan: Vec2;
+  snapToGrid: boolean;
+  showGrid: boolean;
+
+  history: CanvasSnapshot[];
+  historyIndex: number;
+
+  setTool: (tool: CanvasTool) => void;
+  setZoom: (z: number) => void;
+  setPan: (p: Vec2) => void;
+  setShowGrid: (v: boolean) => void;
+  setSnapToGrid: (v: boolean) => void;
+
+  setBoardSize: (size: BoardSize) => void;
+  setBoardName: (name: string) => void;
+
+  setTokenDraft: (d: Partial<PendingTokenDraft>) => void;
+  setTerrainDraft: (d: Partial<PendingTerrainDraft>) => void;
+
+  placeToken: (position: Vec2) => Token;
+  updateToken: (id: string, patch: Partial<Token>) => void;
+  moveToken: (id: string, position: Vec2) => void;
+  deleteTokens: (ids: string[]) => void;
+  duplicateToken: (id: string) => void;
+
+  addTerrain: (terrain: Omit<Terrain, "id" | "boardId">) => Terrain;
+  updateTerrain: (id: string, patch: Partial<Terrain>) => void;
+  deleteTerrain: (ids: string[]) => void;
+
+  selectTokens: (ids: string[]) => void;
+  selectTerrain: (ids: string[]) => void;
+  clearSelection: () => void;
+
+  startMeasure: (p: Vec2) => void;
+  updateMeasure: (p: Vec2) => void;
+  endMeasure: () => void;
+
+  startMovement: (tokenId: string, from: Vec2) => void;
+  updateMovement: (p: Vec2) => void;
+  commitMovement: () => void;
+  cancelMovement: () => void;
+
+  pushHistory: () => void;
+  undo: () => void;
+  redo: () => void;
+  resetBoard: (size?: BoardSize, name?: string) => void;
+  loadBoard: (
+    config: BoardConfig,
+    tokens: Token[],
+    terrain: Terrain[],
+  ) => void;
+}
+
+const snapshotOf = (tokens: Token[], terrain: Terrain[]): CanvasSnapshot => ({
+  tokens: tokens.map((t) => ({ ...t })),
+  terrain: terrain.map((t) => ({ ...t, polygon: t.polygon.map((p) => ({ ...p })) })),
+  timestamp: now(),
+});
+
+const initialConfig = createBoardConfig();
+
+export const useCanvasStore = create<CanvasStore>((set, get) => ({
+  boardConfig: initialConfig,
+  tokens: [],
+  terrain: [],
+
+  tool: "select",
+  selectedTokenIds: [],
+  selectedTerrainIds: [],
+
+  tokenDraft: { ...defaultTokenDraft },
+  terrainDraft: { ...defaultTerrainDraft },
+
+  measureStart: undefined,
+  measureEnd: undefined,
+  movementPath: null,
+  movementTokenId: null,
+
+  zoom: 1,
+  pan: { x: 0, y: 0 },
+  snapToGrid: false,
+  showGrid: true,
+
+  history: [snapshotOf([], [])],
+  historyIndex: 0,
+
+  setTool: (tool) =>
+    set({
+      tool,
+      measureStart: undefined,
+      measureEnd: undefined,
+      movementPath: null,
+      movementTokenId: null,
+    }),
+  setZoom: (zoom) => set({ zoom: Math.min(4, Math.max(0.25, zoom)) }),
+  setPan: (pan) => set({ pan }),
+  setShowGrid: (showGrid) => set({ showGrid }),
+  setSnapToGrid: (snapToGrid) => set({ snapToGrid }),
+
+  setBoardSize: (size) => {
+    const dim = BOARD_SIZE_DIMENSIONS[size];
+    const current = get().boardConfig;
+    set({
+      boardConfig: {
+        ...current,
+        size,
+        widthIn: dim.widthIn,
+        heightIn: dim.heightIn,
+        updatedAt: now(),
+      },
+    });
+  },
+
+  setBoardName: (name) =>
+    set((s) => ({ boardConfig: { ...s.boardConfig, name, updatedAt: now() } })),
+
+  setTokenDraft: (d) => set((s) => ({ tokenDraft: { ...s.tokenDraft, ...d } })),
+  setTerrainDraft: (d) => set((s) => ({ terrainDraft: { ...s.terrainDraft, ...d } })),
+
+  placeToken: (position) => {
+    const state = get();
+    const draft = state.tokenDraft;
+    const base = BASE_SIZE_IN[draft.baseSize];
+    const clamped = clampToBoard(
+      position,
+      state.boardConfig.widthIn,
+      state.boardConfig.heightIn,
+      base.w / 2,
+      base.h / 2,
+    );
+    const token: Token = {
+      id: ulid(),
+      boardId: state.boardConfig.id,
+      position: clamped,
+      rotation: 0,
+      baseSize: draft.baseSize,
+      faction: draft.faction,
+      unitName: draft.unitName,
+      side: draft.side,
+      movement: draft.movement,
+      toughness: draft.toughness,
+      save: draft.save,
+      wounds: draft.wounds,
+      label: draft.label,
+    };
+    set({ tokens: [...state.tokens, token] });
+    get().pushHistory();
+    return token;
+  },
+
+  updateToken: (id, patch) => {
+    set((s) => ({
+      tokens: s.tokens.map((t) => (t.id === id ? { ...t, ...patch } : t)),
+    }));
+    get().pushHistory();
+  },
+
+  moveToken: (id, position) => {
+    set((s) => {
+      const t = s.tokens.find((x) => x.id === id);
+      if (!t) return s;
+      const base = BASE_SIZE_IN[t.baseSize];
+      const clamped = clampToBoard(
+        position,
+        s.boardConfig.widthIn,
+        s.boardConfig.heightIn,
+        base.w / 2,
+        base.h / 2,
+      );
+      return {
+        tokens: s.tokens.map((x) => (x.id === id ? { ...x, position: clamped } : x)),
+      };
+    });
+  },
+
+  deleteTokens: (ids) => {
+    const set0 = new Set(ids);
+    set((s) => ({
+      tokens: s.tokens.filter((t) => !set0.has(t.id)),
+      selectedTokenIds: s.selectedTokenIds.filter((x) => !set0.has(x)),
+    }));
+    get().pushHistory();
+  },
+
+  duplicateToken: (id) => {
+    const state = get();
+    const original = state.tokens.find((t) => t.id === id);
+    if (!original) return;
+    const offset = 1.5;
+    const base = BASE_SIZE_IN[original.baseSize];
+    const newPosition = clampToBoard(
+      { x: original.position.x + offset, y: original.position.y + offset },
+      state.boardConfig.widthIn,
+      state.boardConfig.heightIn,
+      base.w / 2,
+      base.h / 2,
+    );
+    const copy: Token = { ...original, id: ulid(), position: newPosition };
+    set({ tokens: [...state.tokens, copy], selectedTokenIds: [copy.id] });
+    get().pushHistory();
+  },
+
+  addTerrain: (data) => {
+    const state = get();
+    const terrain: Terrain = {
+      ...data,
+      id: ulid(),
+      boardId: state.boardConfig.id,
+    };
+    set({ terrain: [...state.terrain, terrain] });
+    get().pushHistory();
+    return terrain;
+  },
+
+  updateTerrain: (id, patch) => {
+    set((s) => ({
+      terrain: s.terrain.map((t) => (t.id === id ? { ...t, ...patch } : t)),
+    }));
+    get().pushHistory();
+  },
+
+  deleteTerrain: (ids) => {
+    const set0 = new Set(ids);
+    set((s) => ({
+      terrain: s.terrain.filter((t) => !set0.has(t.id)),
+      selectedTerrainIds: s.selectedTerrainIds.filter((x) => !set0.has(x)),
+    }));
+    get().pushHistory();
+  },
+
+  selectTokens: (ids) => set({ selectedTokenIds: ids, selectedTerrainIds: [] }),
+  selectTerrain: (ids) => set({ selectedTerrainIds: ids, selectedTokenIds: [] }),
+  clearSelection: () => set({ selectedTokenIds: [], selectedTerrainIds: [] }),
+
+  startMeasure: (p) => set({ measureStart: p, measureEnd: p }),
+  updateMeasure: (p) =>
+    set((s) => (s.measureStart ? { measureEnd: p } : s)),
+  endMeasure: () => set({ measureStart: undefined, measureEnd: undefined }),
+
+  startMovement: (tokenId, from) =>
+    set({ movementTokenId: tokenId, movementPath: [from, from] }),
+  updateMovement: (p) =>
+    set((s) =>
+      s.movementPath && s.movementPath.length >= 1
+        ? { movementPath: [s.movementPath[0], p] }
+        : s,
+    ),
+  commitMovement: () => {
+    const state = get();
+    if (!state.movementTokenId || !state.movementPath || state.movementPath.length < 2) {
+      set({ movementPath: null, movementTokenId: null });
+      return;
+    }
+    const target = state.movementPath[state.movementPath.length - 1];
+    get().moveToken(state.movementTokenId, target);
+    set({ movementPath: null, movementTokenId: null });
+    get().pushHistory();
+  },
+  cancelMovement: () => set({ movementPath: null, movementTokenId: null }),
+
+  pushHistory: () => {
+    const state = get();
+    const snapshot = snapshotOf(state.tokens, state.terrain);
+    const trimmed = state.history.slice(0, state.historyIndex + 1);
+    trimmed.push(snapshot);
+    const overflow = Math.max(0, trimmed.length - HISTORY_LIMIT);
+    const next = overflow > 0 ? trimmed.slice(overflow) : trimmed;
+    set({
+      history: next,
+      historyIndex: next.length - 1,
+      boardConfig: { ...state.boardConfig, updatedAt: now() },
+    });
+  },
+
+  undo: () => {
+    const state = get();
+    if (state.historyIndex <= 0) return;
+    const idx = state.historyIndex - 1;
+    const snap = state.history[idx];
+    set({
+      tokens: snap.tokens.map((t) => ({ ...t })),
+      terrain: snap.terrain.map((t) => ({ ...t, polygon: t.polygon.map((p) => ({ ...p })) })),
+      historyIndex: idx,
+    });
+  },
+
+  redo: () => {
+    const state = get();
+    if (state.historyIndex >= state.history.length - 1) return;
+    const idx = state.historyIndex + 1;
+    const snap = state.history[idx];
+    set({
+      tokens: snap.tokens.map((t) => ({ ...t })),
+      terrain: snap.terrain.map((t) => ({ ...t, polygon: t.polygon.map((p) => ({ ...p })) })),
+      historyIndex: idx,
+    });
+  },
+
+  resetBoard: (size, name) => {
+    const config = createBoardConfig(size ?? get().boardConfig.size, name ?? "Untitled board");
+    set({
+      boardConfig: config,
+      tokens: [],
+      terrain: [],
+      selectedTokenIds: [],
+      selectedTerrainIds: [],
+      tool: "select",
+      measureStart: undefined,
+      measureEnd: undefined,
+      movementPath: null,
+      movementTokenId: null,
+      history: [snapshotOf([], [])],
+      historyIndex: 0,
+    });
+  },
+
+  loadBoard: (config, tokens, terrain) => {
+    set({
+      boardConfig: { ...config, updatedAt: now() },
+      tokens: tokens.map((t) => ({ ...t, boardId: config.id })),
+      terrain: terrain.map((t) => ({
+        ...t,
+        boardId: config.id,
+        polygon: t.polygon.map((p) => ({ ...p })),
+      })),
+      selectedTokenIds: [],
+      selectedTerrainIds: [],
+      tool: "select",
+      history: [snapshotOf(tokens, terrain)],
+      historyIndex: 0,
+    });
+  },
+}));
