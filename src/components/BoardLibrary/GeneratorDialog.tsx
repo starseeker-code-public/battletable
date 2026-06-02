@@ -44,6 +44,7 @@ const layoutTerrain = (layout: TournamentLayout, boardId: string): Terrain[] => 
 export const GeneratorDialog = ({ open, onClose }: Props) => {
   const boardConfig = useCanvasStore((s) => s.boardConfig);
   const replaceTerrain = useCanvasStore((s) => s.replaceTerrain);
+  const setBoardSize = useCanvasStore((s) => s.setBoardSize);
 
   const [style, setStyle] = useState<GeneratorStyle>(DEFAULT_GENERATOR_PARAMS.style);
   const [density, setDensity] = useState(DEFAULT_GENERATOR_PARAMS.density);
@@ -79,10 +80,15 @@ export const GeneratorDialog = ({ open, onClose }: Props) => {
 
   const handleApplyLayout = useCallback(
     (layout: TournamentLayout) => {
+      if (layout.boardSize !== boardConfig.size) {
+        // Layout coordinates are board-size-specific. Switch the board first
+        // so pieces don't land outside the playable area.
+        setBoardSize(layout.boardSize);
+      }
       const terrain = layoutTerrain(layout, boardConfig.id);
       replaceTerrain(terrain);
     },
-    [boardConfig.id, replaceTerrain],
+    [boardConfig.id, boardConfig.size, replaceTerrain, setBoardSize],
   );
 
   if (!open) return null;
@@ -226,8 +232,8 @@ export const GeneratorDialog = ({ open, onClose }: Props) => {
           <div className="max-h-[70vh] space-y-2 overflow-y-auto px-4 py-3">
             <p className="text-xs text-slate-400">
               Twelve GW Tournament Companion-style layouts. Picking one replaces existing
-              terrain with the preset arrangement (tuned for a 60×44 board; centred for any
-              other size).
+              terrain with the preset arrangement. The board is switched to the layout's
+              target size if it doesn't already match.
             </p>
             <ul className="space-y-2">
               {TOURNAMENT_LAYOUTS.map((layout) => (
@@ -236,8 +242,13 @@ export const GeneratorDialog = ({ open, onClose }: Props) => {
                   className="flex items-center justify-between gap-3 rounded-md bg-slate-800/60 p-3"
                 >
                   <div className="min-w-0 flex-1">
-                    <div className="text-sm font-semibold text-slate-100">
-                      {layout.number}. {layout.name}
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-semibold text-slate-100">
+                        {layout.number}. {layout.name}
+                      </span>
+                      <span className="rounded bg-slate-700 px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-slate-300">
+                        {layout.boardSize}
+                      </span>
                     </div>
                     <div className="text-xs text-slate-400">{layout.description}</div>
                   </div>

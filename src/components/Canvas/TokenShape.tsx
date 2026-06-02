@@ -1,11 +1,11 @@
-import { useCallback, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { Group, Ellipse, Text, Rect } from "react-konva";
 import type Konva from "konva";
 import type { KonvaEventObject } from "konva/lib/Node";
 import { BASE_SIZE_IN, type Token, type Vec2 } from "@/types/board";
 import { SIDE_COLORS, FACTION_GLYPH } from "@/lib/theme";
 import { useCanvasStore } from "@/store/canvasStore";
-import { clamp, vDistance } from "@/lib/geometry";
+import { clampMovement } from "@/lib/geometry";
 
 interface Props {
   token: Token;
@@ -19,7 +19,20 @@ export const TokenShape = ({ token, pxPerInch, selected }: Props) => {
   const heightPx = base.h * pxPerInch;
   const colors = SIDE_COLORS[token.side];
   const groupRef = useRef<Konva.Group>(null);
+
+  // Refs hold the latest props/state so that drag handlers can be stable
+  // useCallbacks. Avoids rebuilding callbacks on every store update (which
+  // happens once per frame during a drag).
+  const tokenRef = useRef(token);
+  const pxPerInchRef = useRef(pxPerInch);
+  useEffect(() => {
+    tokenRef.current = token;
+    pxPerInchRef.current = pxPerInch;
+  });
+
   const dragStartRef = useRef<Vec2 | null>(null);
+  const rafRef = useRef<number | null>(null);
+  const pendingPosRef = useRef<Vec2 | null>(null);
 
   const tool = useCanvasStore((s) => s.tool);
   const selectTokens = useCanvasStore((s) => s.selectTokens);
@@ -34,55 +47,74 @@ export const TokenShape = ({ token, pxPerInch, selected }: Props) => {
     (e: KonvaEventObject<MouseEvent | Event>) => {
       e.cancelBubble = true;
       if (tool === "los") {
-        pickLosTarget(token.id);
+        pickLosTarget(tokenRef.current.id);
         return;
       }
       if (tool === "select") {
-        selectTokens([token.id]);
+        selectTokens([tokenRef.current.id]);
       }
     },
-    [tool, selectTokens, pickLosTarget, token.id],
+    [tool, selectTokens, pickLosTarget],
   );
 
   const handleDragStart = useCallback(() => {
-    dragStartRef.current = { ...token.position };
-    selectTokens([token.id]);
-    startMovement(token.id, token.position);
-  }, [token.id, token.position, selectTokens, startMovement]);
+    const t = tokenRef.current;
+    dragStartRef.current = { ...t.position };
+    selectTokens([t.id]);
+    startMovement(t.id, t.position);
+  }, [selectTokens, startMovement]);
+
+  const flushPendingMovement = useCallback(() => {
+    rafRef.current = null;
+    const p = pendingPosRef.current;
+    pendingPosRef.current = null;
+    if (p) updateMovement(p);
+  }, [updateMovement]);
 
   const handleDragMove = useCallback(
     (e: KonvaEventObject<DragEvent>) => {
       const node = e.target;
-      const candidate = { x: node.x() / pxPerInch, y: node.y() / pxPerInch };
-      updateMovement(candidate);
+      const px = pxPerInchRef.current;
+      pendingPosRef.current = { x: node.x() / px, y: node.y() / px };
+      if (rafRef.current == null) {
+        rafRef.current = requestAnimationFrame(flushPendingMovement);
+      }
     },
-    [pxPerInch, updateMovement],
+    [flushPendingMovement],
   );
 
   const handleDragEnd = useCallback(
     (e: KonvaEventObject<DragEvent>) => {
-      const node = e.target;
-      const start = dragStartRef.current ?? token.position;
-      let target: Vec2 = { x: node.x() / pxPerInch, y: node.y() / pxPerInch };
-      const max = token.movement;
-      if (max && max > 0) {
-        const d = vDistance(start, target);
-        if (d > max) {
-          const t = max / d;
-          target = {
-            x: start.x + (target.x - start.x) * t,
-            y: start.y + (target.y - start.y) * t,
-          };
-          node.position({ x: clamp(target.x * pxPerInch, 0, Infinity), y: clamp(target.y * pxPerInch, 0, Infinity) });
-        }
+      if (rafRef.current != null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+        pendingPosRef.current = null;
       }
-      moveToken(token.id, target);
+      const node = e.target;
+      const t = tokenRef.current;
+      const px = pxPerInchRef.current;
+      const start = dragStartRef.current ?? t.position;
+      const candidate: Vec2 = { x: node.x() / px, y: node.y() / px };
+      const target = clampMovement(start, candidate, t.movement);
+      if (target !== candidate) {
+        // Snap the Konva node to the clamped position so the visual doesn't
+        // flash past the M characteristic before the store update lands.
+        node.position({ x: target.x * px, y: target.y * px });
+      }
+      moveToken(t.id, target);
       pushHistory();
       cancelMovement();
       dragStartRef.current = null;
     },
-    [moveToken, pushHistory, pxPerInch, token.id, token.movement, token.position, cancelMovement],
+    [moveToken, pushHistory, cancelMovement],
   );
+
+  // Cancel any pending RAF on unmount.
+  useEffect(() => {
+    return () => {
+      if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
+    };
+  }, []);
 
   const draggable = tool === "select";
   const stroke = selected ? "#facc15" : colors.stroke;

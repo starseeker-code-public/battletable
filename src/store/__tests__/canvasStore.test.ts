@@ -1,8 +1,19 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { useCanvasStore } from "../canvasStore";
 import { rectToPolygon } from "@/lib/geometry";
+import type { Terrain } from "@/types/board";
 
 const resetStore = () => useCanvasStore.getState().resetBoard("60x44", "Test");
+
+const wall = (cx: number, cy: number): Omit<Terrain, "id" | "boardId"> => ({
+  kind: "wall",
+  polygon: rectToPolygon(4, 4),
+  position: { x: cx, y: cy },
+  rotation: 0,
+  heightTier: 2,
+  blocksLos: true,
+  providesCover: true,
+});
 
 describe("canvasStore", () => {
   beforeEach(() => {
@@ -71,5 +82,61 @@ describe("canvasStore", () => {
     const cfg = useCanvasStore.getState().boardConfig;
     expect(cfg.widthIn).toBe(22);
     expect(cfg.heightIn).toBe(30);
+  });
+
+  it("caps the history at 50 entries (oldest is dropped)", () => {
+    // Each placeToken pushes one history entry. Start from index 0 (one snapshot)
+    // and push 60 more — total 61 written, history should be trimmed to 50.
+    for (let i = 0; i < 60; i++) {
+      useCanvasStore.getState().placeToken({ x: 10 + (i % 40), y: 10 + (i % 30) });
+    }
+    const state = useCanvasStore.getState();
+    expect(state.history.length).toBeLessThanOrEqual(50);
+    expect(state.historyIndex).toBe(state.history.length - 1);
+    // Tokens placed should all be on the board (60 placeToken calls).
+    expect(state.tokens.length).toBe(60);
+  });
+
+  it("clears LOS selection when the referenced token is deleted", () => {
+    const a = useCanvasStore.getState().placeToken({ x: 10, y: 10 });
+    const b = useCanvasStore.getState().placeToken({ x: 30, y: 10 });
+    useCanvasStore.setState({ losFrom: a.id, losTo: b.id });
+    useCanvasStore.getState().deleteTokens([a.id]);
+    const state = useCanvasStore.getState();
+    expect(state.losFrom).toBeNull();
+    expect(state.losTo).toBe(b.id);
+  });
+
+  it("updateToken does not push history (transient edit)", () => {
+    const t = useCanvasStore.getState().placeToken({ x: 5, y: 5 });
+    const before = useCanvasStore.getState().historyIndex;
+    useCanvasStore.getState().updateToken(t.id, { label: "a" });
+    useCanvasStore.getState().updateToken(t.id, { label: "ab" });
+    useCanvasStore.getState().updateToken(t.id, { label: "abc" });
+    expect(useCanvasStore.getState().historyIndex).toBe(before);
+    useCanvasStore.getState().pushHistory();
+    expect(useCanvasStore.getState().historyIndex).toBe(before + 1);
+  });
+
+  it("updateTerrain does not push history (transient edit)", () => {
+    useCanvasStore.getState().addTerrain(wall(20, 20));
+    const id = useCanvasStore.getState().terrain[0].id;
+    const before = useCanvasStore.getState().historyIndex;
+    for (let r = -180; r <= 180; r += 5) {
+      useCanvasStore.getState().updateTerrain(id, { rotation: r });
+    }
+    expect(useCanvasStore.getState().historyIndex).toBe(before);
+  });
+
+  it("replaceTerrain swaps the terrain set and pushes one history entry", () => {
+    useCanvasStore.getState().addTerrain(wall(10, 10));
+    const before = useCanvasStore.getState().historyIndex;
+    useCanvasStore
+      .getState()
+      .replaceTerrain([{ ...wall(40, 30), id: "ignored", boardId: "ignored" } as Terrain]);
+    const after = useCanvasStore.getState();
+    expect(after.terrain.length).toBe(1);
+    expect(after.terrain[0].position).toEqual({ x: 40, y: 30 });
+    expect(after.historyIndex).toBe(before + 1);
   });
 });

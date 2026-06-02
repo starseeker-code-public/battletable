@@ -65,19 +65,56 @@ export type RosterUnit = z.infer<typeof RosterUnitSchema>;
 export type RosterList = z.infer<typeof RosterListSchema>;
 export type RosterListIndexEntry = z.infer<typeof RosterListIndexSchema>["lists"][number];
 
-const trimHost = (h: string): string => h.replace(/\/+$/, "");
+/**
+ * Validate a user-provided host. Rejects non-http(s) URLs (e.g. `javascript:`)
+ * and empty strings. Returns the normalised origin with trailing slashes
+ * stripped, or throws a friendly error.
+ */
+export const validateRosterHost = (host: string): string => {
+  const trimmed = host.trim();
+  if (trimmed === "") throw new Error("Roster host is empty");
+  let url: URL;
+  try {
+    url = new URL(trimmed);
+  } catch {
+    throw new Error("Roster host is not a valid URL");
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") {
+    throw new Error("Roster host must use http or https");
+  }
+  return `${url.origin}${url.pathname.replace(/\/+$/, "")}`;
+};
+
+export interface RosterClientOptions {
+  /** Optional bearer token sent as `Authorization: Bearer <token>`. */
+  token?: string;
+  /** Override the global fetch (used in tests). */
+  fetchImpl?: typeof fetch;
+}
 
 export interface RosterClient {
   listLists: () => Promise<RosterListIndexEntry[]>;
   getList: (id: string) => Promise<RosterList>;
 }
 
-export const createRosterClient = (host: string): RosterClient => {
-  const base = trimHost(host);
+export const createRosterClient = (
+  host: string,
+  options: RosterClientOptions = {},
+): RosterClient => {
+  const base = validateRosterHost(host);
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const token = options.token?.trim();
+  const headers: HeadersInit = { Accept: "application/json" };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  // Send cookies for same-origin / cookie-auth deployments where no bearer
+  // token is configured.
+  const credentials: RequestCredentials = token ? "omit" : "include";
+
   return {
     async listLists() {
-      const res = await fetch(`${base}/api/lists?owner=me`, {
-        headers: { Accept: "application/json" },
+      const res = await fetchImpl(`${base}/api/lists?owner=me`, {
+        headers,
+        credentials,
       });
       if (!res.ok) throw new Error(`Roster list index returned ${res.status}`);
       const json: unknown = await res.json();
@@ -85,8 +122,9 @@ export const createRosterClient = (host: string): RosterClient => {
       return parsed.lists;
     },
     async getList(id: string) {
-      const res = await fetch(`${base}/api/lists/${encodeURIComponent(id)}`, {
-        headers: { Accept: "application/json" },
+      const res = await fetchImpl(`${base}/api/lists/${encodeURIComponent(id)}`, {
+        headers,
+        credentials,
       });
       if (!res.ok) throw new Error(`Roster list ${id} returned ${res.status}`);
       const json: unknown = await res.json();
@@ -137,8 +175,8 @@ export const createMockRosterClient = (lists: RosterList[] = SAMPLE_LISTS): Rost
     async getList(id) {
       const list = map.get(id);
       if (!list) throw new Error(`unknown list ${id}`);
-      // structured clone so callers don't mutate sample data
-      return JSON.parse(JSON.stringify(list)) as RosterList;
+      // Deep clone so callers don't mutate the sample data through their copy.
+      return structuredClone(list);
     },
   };
 };

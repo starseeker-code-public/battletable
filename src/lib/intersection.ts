@@ -26,7 +26,14 @@ const onSegment = (a: Vec2, b: Vec2, p: Vec2): boolean =>
   Math.min(a.y, b.y) <= p.y &&
   p.y <= Math.max(a.y, b.y);
 
-/** Returns true if point p is inside polygon (ray-casting, even-odd rule). */
+/**
+ * Returns true if point p is inside polygon (ray-casting, even-odd rule).
+ *
+ * Note: points that lie exactly on a polygon edge or vertex are not guaranteed
+ * a consistent answer (the result depends on `>` vs `>=` at the comparison).
+ * Acceptable for LOS sampling (sample points are continuous) but be wary if
+ * using this for grid-snapped geometry where points coincide with edges.
+ */
 export const pointInPolygon = (p: Vec2, polygon: Vec2[]): boolean => {
   let inside = false;
   for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {

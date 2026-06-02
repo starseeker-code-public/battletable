@@ -259,7 +259,6 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
     set((s) => ({
       tokens: s.tokens.map((t) => (t.id === id ? { ...t, ...patch } : t)),
     }));
-    get().pushHistory();
   },
 
   moveToken: (id, position) => {
@@ -332,7 +331,6 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
     set((s) => ({
       terrain: s.terrain.map((t) => (t.id === id ? { ...t, ...patch } : t)),
     }));
-    get().pushHistory();
   },
 
   deleteTerrain: (ids) => {

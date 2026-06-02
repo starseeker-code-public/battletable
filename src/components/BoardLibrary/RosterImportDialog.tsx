@@ -20,12 +20,22 @@ export const RosterImportDialog = ({ open, onClose }: Props) => {
   const appendTokens = useCanvasStore((s) => s.appendTokens);
 
   const host = useSettingsStore((s) => s.rosterHost);
+  const token = useSettingsStore((s) => s.rosterToken);
   const useMock = useSettingsStore((s) => s.useMockRoster);
 
-  const client: RosterClient = useMemo(
-    () => (useMock || host.trim() === "" ? createMockRosterClient() : createRosterClient(host)),
-    [useMock, host],
-  );
+  const clientResult = useMemo<
+    | { kind: "ok"; client: RosterClient }
+    | { kind: "error"; message: string }
+  >(() => {
+    if (useMock || host.trim() === "") {
+      return { kind: "ok", client: createMockRosterClient() };
+    }
+    try {
+      return { kind: "ok", client: createRosterClient(host, { token }) };
+    } catch (e) {
+      return { kind: "error", message: e instanceof Error ? e.message : String(e) };
+    }
+  }, [useMock, host, token]);
 
   const [lists, setLists] = useState<RosterListIndexEntry[]>([]);
   const [loading, setLoading] = useState(false);
@@ -35,10 +45,15 @@ export const RosterImportDialog = ({ open, onClose }: Props) => {
 
   useEffect(() => {
     if (!open) return;
+    if (clientResult.kind === "error") {
+      setError(`Roster host is invalid — ${clientResult.message}`);
+      setLists([]);
+      return;
+    }
     let cancelled = false;
     setLoading(true);
     setError(null);
-    client
+    clientResult.client
       .listLists()
       .then((next) => {
         if (!cancelled) setLists(next);
@@ -56,14 +71,15 @@ export const RosterImportDialog = ({ open, onClose }: Props) => {
     return () => {
       cancelled = true;
     };
-  }, [open, client]);
+  }, [open, clientResult]);
 
   const handleImport = useCallback(
     async (id: string) => {
+      if (clientResult.kind === "error") return;
       setBusyId(id);
       setError(null);
       try {
-        const list = await client.getList(id);
+        const list = await clientResult.client.getList(id);
         const tokens = deployListToTokens(list, boardConfig.id, {
           boardWidthIn: boardConfig.widthIn,
           boardHeightIn: boardConfig.heightIn,
@@ -78,7 +94,7 @@ export const RosterImportDialog = ({ open, onClose }: Props) => {
         setBusyId(null);
       }
     },
-    [client, boardConfig, side, appendTokens, onClose],
+    [clientResult, boardConfig, side, appendTokens, onClose],
   );
 
   if (!open) return null;

@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   circleToPolygon,
+  clampMovement,
   pathLength,
   rectToPolygon,
   transformPolygon,
@@ -62,6 +63,38 @@ describe("geometry", () => {
     );
     expect(truncated).toHaveLength(2);
     expect(truncated[1]).toEqual({ x: 4, y: 0 });
+  });
+
+  describe("clampMovement", () => {
+    it("returns the candidate unchanged when within the M characteristic", () => {
+      const start = { x: 10, y: 10 };
+      const candidate = { x: 12, y: 12 };
+      expect(clampMovement(start, candidate, 5)).toEqual(candidate);
+    });
+
+    it("scales the candidate back to the limit when it exceeds M", () => {
+      const start = { x: 0, y: 0 };
+      const candidate = { x: 10, y: 0 };
+      const clamped = clampMovement(start, candidate, 4);
+      expect(clamped.x).toBeCloseTo(4);
+      expect(clamped.y).toBeCloseTo(0);
+    });
+
+    it("preserves direction when clamping a diagonal movement", () => {
+      const start = { x: 0, y: 0 };
+      const candidate = { x: 6, y: 8 }; // distance 10
+      const clamped = clampMovement(start, candidate, 5);
+      const d = Math.hypot(clamped.x, clamped.y);
+      expect(d).toBeCloseTo(5);
+      expect(clamped.x / clamped.y).toBeCloseTo(6 / 8);
+    });
+
+    it("returns the candidate unchanged when no movement limit is given", () => {
+      const candidate = { x: 99, y: 99 };
+      expect(clampMovement({ x: 0, y: 0 }, candidate, undefined)).toEqual(candidate);
+      expect(clampMovement({ x: 0, y: 0 }, candidate, null)).toEqual(candidate);
+      expect(clampMovement({ x: 0, y: 0 }, candidate, 0)).toEqual(candidate);
+    });
   });
 
   it("transformPolygon translates and rotates", () => {

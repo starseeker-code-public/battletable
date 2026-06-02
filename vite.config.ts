@@ -10,7 +10,9 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: "autoUpdate",
-      injectRegister: "auto",
+      // We register the SW manually via `src/pwa.ts`, so disable plugin
+      // auto-injection to avoid a double-registration race.
+      injectRegister: false,
       includeAssets: ["favicon.svg", "icon.svg"],
       manifest: {
         name: "BattleTable",
@@ -20,7 +22,8 @@ export default defineConfig({
         background_color: "#0b0f17",
         display: "standalone",
         orientation: "any",
-        start_url: "/",
+        // App uses createHashRouter, so deep-launch must point at the board route.
+        start_url: "/#/board",
         scope: "/",
         icons: [
           {

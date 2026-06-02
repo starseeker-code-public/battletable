@@ -1,9 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   createMockRosterClient,
+  createRosterClient,
   deployListToTokens,
   RosterListSchema,
   SAMPLE_LISTS,
+  validateRosterHost,
   type RosterList,
 } from "../rosterApi";
 
@@ -88,5 +90,74 @@ describe("deployListToTokens", () => {
       units: [],
     };
     expect(deployListToTokens(empty, "b", { boardWidthIn: 60, boardHeightIn: 44, side: "blue" })).toHaveLength(0);
+  });
+});
+
+describe("validateRosterHost", () => {
+  it("accepts an https url and normalises the trailing slash", () => {
+    expect(validateRosterHost("https://roster.example.com/")).toBe(
+      "https://roster.example.com",
+    );
+  });
+
+  it("accepts http for local dev", () => {
+    expect(validateRosterHost("http://localhost:3000")).toBe("http://localhost:3000");
+  });
+
+  it("rejects non-http(s) schemes", () => {
+    expect(() => validateRosterHost("javascript:alert(1)")).toThrow();
+    expect(() => validateRosterHost("file:///etc/passwd")).toThrow();
+  });
+
+  it("rejects empty / unparsable input", () => {
+    expect(() => validateRosterHost("")).toThrow();
+    expect(() => validateRosterHost("not a url")).toThrow();
+  });
+});
+
+describe("createRosterClient", () => {
+  const jsonResponse = (body: unknown): Response =>
+    new Response(JSON.stringify(body), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+
+  it("sends Authorization: Bearer when a token is configured", async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(jsonResponse({ lists: [] }));
+    const client = createRosterClient("https://roster.example.com", {
+      token: "abc123",
+      fetchImpl,
+    });
+    await client.listLists();
+    const init = fetchImpl.mock.calls[0]?.[1];
+    const headers = init?.headers as Record<string, string> | undefined;
+    expect(headers?.Authorization).toBe("Bearer abc123");
+    expect(init?.credentials).toBe("omit");
+  });
+
+  it("falls back to credentials: include when no token is set", async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(jsonResponse({ lists: [] }));
+    const client = createRosterClient("https://roster.example.com", { fetchImpl });
+    await client.listLists();
+    const init = fetchImpl.mock.calls[0]?.[1];
+    const headers = init?.headers as Record<string, string> | undefined;
+    expect(headers?.Authorization).toBeUndefined();
+    expect(init?.credentials).toBe("include");
+  });
+
+  it("throws an HTTP error when the API responds non-2xx", async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(new Response("nope", { status: 401 }));
+    const client = createRosterClient("https://roster.example.com", { fetchImpl });
+    await expect(client.listLists()).rejects.toThrow(/401/);
+  });
+
+  it("refuses to construct against an invalid host", () => {
+    expect(() => createRosterClient("javascript:alert(1)")).toThrow();
   });
 });

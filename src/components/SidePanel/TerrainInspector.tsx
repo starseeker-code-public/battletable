@@ -6,6 +6,7 @@ export const TerrainInspector = () => {
   const terrain = useCanvasStore((s) => s.terrain);
   const updateTerrain = useCanvasStore((s) => s.updateTerrain);
   const deleteTerrain = useCanvasStore((s) => s.deleteTerrain);
+  const pushHistory = useCanvasStore((s) => s.pushHistory);
 
   if (ids.length === 0) return null;
   const item = terrain.find((t) => t.id === ids[0]);
@@ -41,6 +42,8 @@ export const TerrainInspector = () => {
           step={5}
           value={item.rotation}
           onChange={(e) => updateTerrain(item.id, { rotation: Number(e.target.value) })}
+          onPointerUp={() => pushHistory()}
+          onKeyUp={() => pushHistory()}
           className="mt-1 w-full accent-amber-500"
         />
         <span className="text-xs tabular-nums text-slate-400">{item.rotation}°</span>
@@ -51,7 +54,10 @@ export const TerrainInspector = () => {
           <input
             type="checkbox"
             checked={item.blocksLos}
-            onChange={(e) => updateTerrain(item.id, { blocksLos: e.target.checked })}
+            onChange={(e) => {
+              updateTerrain(item.id, { blocksLos: e.target.checked });
+              pushHistory();
+            }}
             className="accent-amber-500"
           />
           Blocks LOS
@@ -60,7 +66,10 @@ export const TerrainInspector = () => {
           <input
             type="checkbox"
             checked={item.providesCover}
-            onChange={(e) => updateTerrain(item.id, { providesCover: e.target.checked })}
+            onChange={(e) => {
+              updateTerrain(item.id, { providesCover: e.target.checked });
+              pushHistory();
+            }}
             className="accent-amber-500"
           />
           Provides cover

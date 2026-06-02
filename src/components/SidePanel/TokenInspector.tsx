@@ -7,6 +7,7 @@ export const TokenInspector = () => {
   const updateToken = useCanvasStore((s) => s.updateToken);
   const deleteTokens = useCanvasStore((s) => s.deleteTokens);
   const duplicateToken = useCanvasStore((s) => s.duplicateToken);
+  const pushHistory = useCanvasStore((s) => s.pushHistory);
   const showChargeRange = useCanvasStore((s) => s.showChargeRange);
   const setShowChargeRange = useCanvasStore((s) => s.setShowChargeRange);
 
@@ -36,6 +37,7 @@ export const TokenInspector = () => {
         <input
           value={token.label ?? ""}
           onChange={(e) => updateToken(token.id, { label: e.target.value || undefined })}
+          onBlur={() => pushHistory()}
           className="mt-1 w-full rounded-md bg-slate-800 px-2 py-1 text-sm ring-1 ring-slate-700"
         />
       </label>

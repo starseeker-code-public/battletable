@@ -46,6 +46,26 @@ export const rectToPolygon = (w: number, h: number): Vec2[] => [
   { x: -w / 2, y: h / 2 },
 ];
 
+/**
+ * Clamp a movement vector so its length does not exceed `maxLength`.
+ * If `maxLength` is undefined, null, or non-positive, the candidate is returned unchanged.
+ * Used by the token drag handler to honour the M characteristic.
+ */
+export const clampMovement = (
+  start: Vec2,
+  candidate: Vec2,
+  maxLength: number | undefined | null,
+): Vec2 => {
+  if (maxLength == null || maxLength <= 0) return candidate;
+  const d = vDistance(start, candidate);
+  if (d <= maxLength) return candidate;
+  const t = maxLength / d;
+  return {
+    x: start.x + (candidate.x - start.x) * t,
+    y: start.y + (candidate.y - start.y) * t,
+  };
+};
+
 /** Total length of a multi-segment path in the same units as the points. */
 export const pathLength = (points: Vec2[]): number => {
   let len = 0;

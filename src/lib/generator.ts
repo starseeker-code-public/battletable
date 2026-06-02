@@ -149,6 +149,12 @@ const sampleStyle = (style: GeneratorStyle, rand: () => number): SampleResult =>
 
 const MAX_ATTEMPTS_PER_PIECE = 60;
 const MAX_TOTAL_PIECES = 24;
+/**
+ * Maximum number of consecutive candidates that may be rejected for being
+ * larger than the usable area before the generator bails. Prevents a runaway
+ * loop on tiny boards / large edge-clearance where most presets cannot fit.
+ */
+const MAX_OVERSIZED_REJECTIONS = 200;
 
 export interface GeneratorOutcome {
   terrain: Terrain[];
@@ -206,6 +212,7 @@ export const generateBattlefield = (
     return true;
   };
 
+  let oversizedRejections = 0;
   while (achievedAreaIn2 < targetAreaIn2 && placed.length < MAX_TOTAL_PIECES) {
     const { preset: candidate } = sampleStyle(style, rand);
     const footprint = presetFootprint(candidate);
@@ -213,7 +220,12 @@ export const generateBattlefield = (
     const minX = edgeClearanceIn + footprint.widthIn / 2;
     const maxY = heightIn - edgeClearanceIn - footprint.heightIn / 2;
     const minY = edgeClearanceIn + footprint.heightIn / 2;
-    if (maxX <= minX || maxY <= minY) continue;
+    if (maxX <= minX || maxY <= minY) {
+      oversizedRejections++;
+      if (oversizedRejections >= MAX_OVERSIZED_REJECTIONS) break;
+      continue;
+    }
+    oversizedRejections = 0;
 
     let placedThisRound = false;
     for (let i = 0; i < MAX_ATTEMPTS_PER_PIECE; i++) {

@@ -85,6 +85,23 @@ describe("generateBattlefield", () => {
     });
     expect(outcome.achievedAreaIn2).toBeGreaterThan(outcome.targetAreaIn2 * 0.7);
   });
+
+  it("bails on tiny boards instead of looping forever", () => {
+    // 22x30 board with a 12" edge clearance leaves a 1"x6" usable strip — most
+    // presets won't fit; the loop must not hang.
+    const t0 = Date.now();
+    const outcome = generateBattlefield("b", {
+      ...DEFAULT_GENERATOR_PARAMS,
+      widthIn: 22,
+      heightIn: 30,
+      edgeClearanceIn: 12,
+      seed: 1,
+    });
+    const elapsed = Date.now() - t0;
+    expect(elapsed).toBeLessThan(2000);
+    // Outcome is permitted to be empty — the point is it returns.
+    expect(outcome.terrain.length).toBeGreaterThanOrEqual(0);
+  });
 });
 
 describe("terrain presets", () => {

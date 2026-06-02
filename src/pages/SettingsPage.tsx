@@ -1,10 +1,24 @@
+import { useMemo } from "react";
 import { useSettingsStore } from "@/store/settingsStore";
+import { validateRosterHost } from "@/lib/rosterApi";
 
 export const SettingsPage = () => {
   const rosterHost = useSettingsStore((s) => s.rosterHost);
+  const rosterToken = useSettingsStore((s) => s.rosterToken);
   const useMockRoster = useSettingsStore((s) => s.useMockRoster);
   const setRosterHost = useSettingsStore((s) => s.setRosterHost);
+  const setRosterToken = useSettingsStore((s) => s.setRosterToken);
   const setUseMockRoster = useSettingsStore((s) => s.setUseMockRoster);
+
+  const hostError = useMemo(() => {
+    if (rosterHost.trim() === "") return null;
+    try {
+      validateRosterHost(rosterHost);
+      return null;
+    } catch (e) {
+      return e instanceof Error ? e.message : String(e);
+    }
+  }, [rosterHost]);
 
   return (
     <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-6 text-slate-200">
@@ -24,8 +38,37 @@ export const SettingsPage = () => {
             value={rosterHost}
             onChange={(e) => setRosterHost(e.target.value)}
             placeholder="https://roster.example.com"
+            spellCheck={false}
+            autoCapitalize="off"
+            autoCorrect="off"
+            className={[
+              "mt-1 w-full rounded-md bg-slate-800 px-2 py-1 text-sm text-slate-100 ring-1 focus:ring-amber-400",
+              hostError ? "ring-red-500" : "ring-slate-700",
+            ].join(" ")}
+          />
+          {hostError ? (
+            <span className="mt-1 block text-[11px] text-red-300">{hostError}</span>
+          ) : null}
+        </label>
+
+        <label className="block">
+          <span className="text-xs text-slate-400">
+            Bearer token (optional — sent as <code>Authorization: Bearer …</code>)
+          </span>
+          <input
+            type="password"
+            value={rosterToken}
+            onChange={(e) => setRosterToken(e.target.value)}
+            placeholder="paste API token here"
+            spellCheck={false}
+            autoCapitalize="off"
+            autoCorrect="off"
             className="mt-1 w-full rounded-md bg-slate-800 px-2 py-1 text-sm text-slate-100 ring-1 ring-slate-700 focus:ring-amber-400"
           />
+          <span className="mt-1 block text-[11px] text-slate-500">
+            Without a token, the client sends cookies (<code>credentials: include</code>) so
+            same-origin / SSO Roster deployments authenticate automatically.
+          </span>
         </label>
 
         <label className="flex items-center gap-2 text-xs">

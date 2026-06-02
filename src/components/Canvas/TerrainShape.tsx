@@ -21,6 +21,7 @@ export const TerrainShape = ({ terrain, pxPerInch, selected }: Props) => {
   const tool = useCanvasStore((s) => s.tool);
   const selectTerrain = useCanvasStore((s) => s.selectTerrain);
   const updateTerrain = useCanvasStore((s) => s.updateTerrain);
+  const pushHistory = useCanvasStore((s) => s.pushHistory);
 
   const handleClick = useCallback(
     (e: KonvaEventObject<MouseEvent | Event>) => {
@@ -39,8 +40,9 @@ export const TerrainShape = ({ terrain, pxPerInch, selected }: Props) => {
           y: node.y() / pxPerInch,
         },
       });
+      pushHistory();
     },
-    [pxPerInch, terrain.id, updateTerrain],
+    [pxPerInch, terrain.id, updateTerrain, pushHistory],
   );
 
   const draggable = tool === "select";
