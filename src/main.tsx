@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { RouterProvider } from "react-router-dom";
 import { router } from "./routes";
 import { registerServiceWorker } from "./pwa";
+import { initSavedBoardsStore } from "./store/savedBoardsStore";
 import "./index.css";
 
 const rootEl = document.getElementById("root");
@@ -17,3 +18,4 @@ createRoot(rootEl).render(
 );
 
 registerServiceWorker();
+void initSavedBoardsStore();

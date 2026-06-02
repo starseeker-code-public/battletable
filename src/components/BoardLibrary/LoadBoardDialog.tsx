@@ -10,6 +10,8 @@ interface Props {
 
 export const LoadBoardDialog = ({ open, onLoad, onDelete, onClose }: Props) => {
   const boards = useSavedBoardsStore((s) => s.boards);
+  const ready = useSavedBoardsStore((s) => s.ready);
+  const error = useSavedBoardsStore((s) => s.error);
   if (!open) return null;
 
   return (
@@ -34,7 +36,15 @@ export const LoadBoardDialog = ({ open, onLoad, onDelete, onClose }: Props) => {
             ✕
           </button>
         </div>
-        {boards.length === 0 ? (
+        {error ? (
+          <p className="mt-4 rounded-md bg-red-900/40 p-3 text-xs text-red-200">
+            {error}
+          </p>
+        ) : !ready ? (
+          <p className="mt-4 rounded-md bg-slate-800/60 p-3 text-xs text-slate-400">
+            Loading saved boards…
+          </p>
+        ) : boards.length === 0 ? (
           <p className="mt-4 rounded-md bg-slate-800/60 p-3 text-xs text-slate-400">
             No boards saved yet. Build a layout and hit Save in the toolbar.
           </p>

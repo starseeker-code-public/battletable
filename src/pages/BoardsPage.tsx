@@ -5,6 +5,9 @@ import { formatDistanceToNow } from "date-fns";
 
 export const BoardsPage = () => {
   const boards = useSavedBoardsStore((s) => s.boards);
+  const ready = useSavedBoardsStore((s) => s.ready);
+  const error = useSavedBoardsStore((s) => s.error);
+  const migratedCount = useSavedBoardsStore((s) => s.migratedCount);
   const removeBoard = useSavedBoardsStore((s) => s.remove);
   const loadBoardIntoCanvas = useCanvasStore((s) => s.loadBoard);
   const navigate = useNavigate();
@@ -13,10 +16,23 @@ export const BoardsPage = () => {
     <div className="flex flex-1 flex-col overflow-y-auto p-6 text-slate-200">
       <h1 className="text-lg font-semibold">Saved boards</h1>
       <p className="text-xs text-slate-400">
-        Stored locally in your browser. Load one to bring it onto the canvas.
+        Stored in this browser's IndexedDB. Load one to bring it onto the canvas.
       </p>
 
-      {boards.length === 0 ? (
+      {migratedCount > 0 ? (
+        <p className="mt-2 text-[11px] text-amber-300">
+          Migrated {migratedCount} board{migratedCount === 1 ? "" : "s"} from legacy
+          localStorage into IndexedDB.
+        </p>
+      ) : null}
+
+      {error ? (
+        <div className="mt-6 rounded-md bg-red-900/40 p-6 text-sm text-red-200">{error}</div>
+      ) : !ready ? (
+        <div className="mt-6 rounded-md bg-slate-900/60 p-6 text-sm text-slate-400">
+          Loading…
+        </div>
+      ) : boards.length === 0 ? (
         <div className="mt-6 rounded-md bg-slate-900/60 p-6 text-sm text-slate-400">
           You haven't saved a board yet.
         </div>
@@ -57,7 +73,7 @@ export const BoardsPage = () => {
                 <button
                   type="button"
                   onClick={() => {
-                    if (window.confirm(`Delete "${b.name}"?`)) removeBoard(b.id);
+                    if (window.confirm(`Delete "${b.name}"?`)) void removeBoard(b.id);
                   }}
                   className="rounded-md bg-red-600 px-2 py-1 text-xs text-white hover:bg-red-500"
                 >

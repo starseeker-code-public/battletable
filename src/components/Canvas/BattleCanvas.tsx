@@ -22,6 +22,12 @@ import { circleToPolygon, rectToPolygon, vDistance } from "@/lib/geometry";
 import { clampToBoard, snapPoint } from "@/lib/snap";
 import { computeLos } from "@/lib/los";
 import { TERRAIN_PRESET_INDEX } from "@/data/terrainPresets";
+import {
+  midpoint,
+  pinchDistance,
+  updatePinch,
+  type PinchState,
+} from "@/lib/gestures";
 
 export interface BattleCanvasHandle {
   getStage: () => Konva.Stage | null;
@@ -86,6 +92,10 @@ export const BattleCanvas = forwardRef<BattleCanvasHandle>((_props, ref) => {
     return () => ro.disconnect();
   }, []);
 
+  // Multi-touch ref tracks whether the user currently has 2+ fingers down,
+  // which suppresses the normal click / Konva-drag handlers below.
+  const multiTouchRef = useRef(false);
+
   const pxPerInch = boardConfig.pxPerInch * zoom;
   const widthPx = boardConfig.widthIn * pxPerInch;
   const heightPx = boardConfig.heightIn * pxPerInch;
@@ -101,6 +111,85 @@ export const BattleCanvas = forwardRef<BattleCanvasHandle>((_props, ref) => {
     () => Math.max(RULER_GUTTER, (stageHeight - heightPx) / 2) + pan.y * pxPerInch,
     [stageHeight, heightPx, pan.y, pxPerInch],
   );
+
+  // Native two-finger gestures (pinch zoom + two-finger pan). Routed via raw
+  // touch events on the container because Konva normalises everything down
+  // to a single pointer.
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    let pinch: PinchState | null = null;
+    const pxPerInchBase = boardConfig.pxPerInch;
+    const clampZoom = (z: number) => Math.min(4, Math.max(0.25, z));
+
+    const touchToContainerPx = (t: Touch): Vec2 => {
+      const rect = el.getBoundingClientRect();
+      return { x: t.clientX - rect.left, y: t.clientY - rect.top };
+    };
+
+    const computeBoardOrigin = (zoomNow: number): Vec2 => ({
+      x: Math.max(
+        RULER_GUTTER,
+        (stageWidth - boardConfig.widthIn * pxPerInchBase * zoomNow) / 2,
+      ),
+      y: Math.max(
+        RULER_GUTTER,
+        (stageHeight - boardConfig.heightIn * pxPerInchBase * zoomNow) / 2,
+      ),
+    });
+
+    const onStart = (e: TouchEvent) => {
+      if (e.touches.length < 2) {
+        if (e.touches.length === 0) multiTouchRef.current = false;
+        pinch = null;
+        return;
+      }
+      e.preventDefault();
+      multiTouchRef.current = true;
+      const a = touchToContainerPx(e.touches[0]);
+      const b = touchToContainerPx(e.touches[1]);
+      const store = useCanvasStore.getState();
+      pinch = {
+        initialDistance: pinchDistance(a, b),
+        initialMidpoint: midpoint(a, b),
+        initialZoom: store.zoom,
+        initialPanIn: { ...store.pan },
+      };
+    };
+
+    const onMove = (e: TouchEvent) => {
+      if (!pinch || e.touches.length < 2) return;
+      e.preventDefault();
+      const a = touchToContainerPx(e.touches[0]);
+      const b = touchToContainerPx(e.touches[1]);
+      const store = useCanvasStore.getState();
+      const boardOrigin = computeBoardOrigin(store.zoom);
+      const next = updatePinch(pinch, a, b, boardOrigin, pxPerInchBase, clampZoom);
+      store.setZoom(next.zoom);
+      store.setPan(next.panIn);
+    };
+
+    const onEnd = (e: TouchEvent) => {
+      if (e.touches.length < 2) pinch = null;
+      if (e.touches.length === 0) {
+        // Defer the clear so the trailing single touch isn't treated as a tap.
+        window.setTimeout(() => {
+          multiTouchRef.current = false;
+        }, 50);
+      }
+    };
+
+    el.addEventListener("touchstart", onStart, { passive: false });
+    el.addEventListener("touchmove", onMove, { passive: false });
+    el.addEventListener("touchend", onEnd);
+    el.addEventListener("touchcancel", onEnd);
+    return () => {
+      el.removeEventListener("touchstart", onStart);
+      el.removeEventListener("touchmove", onMove);
+      el.removeEventListener("touchend", onEnd);
+      el.removeEventListener("touchcancel", onEnd);
+    };
+  }, [stageWidth, stageHeight, boardConfig.widthIn, boardConfig.heightIn, boardConfig.pxPerInch]);
 
   const stageToBoardInches = useCallback(
     (sx: number, sy: number): Vec2 => ({
@@ -188,6 +277,8 @@ export const BattleCanvas = forwardRef<BattleCanvasHandle>((_props, ref) => {
 
   const onPointerDown = useCallback(
     (e: KonvaEventObject<MouseEvent | TouchEvent>) => {
+      // Suppress single-pointer logic while a pinch / two-finger gesture runs.
+      if (multiTouchRef.current) return;
       const stage = stageRef.current;
       if (!stage) return;
       const clickedEmpty = e.target === stage || e.target.getAttr("name") === "board-bg";
@@ -456,7 +547,12 @@ export const BattleCanvas = forwardRef<BattleCanvasHandle>((_props, ref) => {
         ) : null}
       </Stage>
 
-      <div className="pointer-events-none absolute bottom-2 left-2 rounded bg-slate-900/85 px-2 py-1 text-xs text-slate-200">
+      <div
+        className="pointer-events-none absolute bottom-2 left-2 rounded bg-slate-900/85 px-2 py-1 text-xs text-slate-200"
+        data-testid="status-bar"
+        data-token-count={tokens.length}
+        data-terrain-count={terrain.length}
+      >
         {cursorIn
           ? `${cursorIn.x.toFixed(1)}", ${cursorIn.y.toFixed(1)}"`
           : `${boardConfig.widthIn}" × ${boardConfig.heightIn}"`}

@@ -19,8 +19,8 @@ export const ImportBoardDialog = ({ open, onClose, onImported }: Props) => {
     setText(raw);
   };
 
-  const handleImport = () => {
-    const board = importFromJson(text);
+  const handleImport = async () => {
+    const board = await importFromJson(text);
     if (!board) {
       setError("Could not parse the JSON. Expected an exported BattleTable board.");
       return;
@@ -71,7 +71,7 @@ export const ImportBoardDialog = ({ open, onClose, onImported }: Props) => {
           </button>
           <button
             type="button"
-            onClick={handleImport}
+            onClick={() => void handleImport()}
             disabled={!text.trim()}
             className="rounded-md bg-emerald-600 px-3 py-1 text-sm text-white hover:bg-emerald-500 disabled:opacity-50"
           >

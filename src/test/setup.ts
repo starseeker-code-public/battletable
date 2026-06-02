@@ -1,4 +1,6 @@
 import "@testing-library/jest-dom";
+// Provides IndexedDB to jsdom so Dexie can run inside vitest.
+import "fake-indexeddb/auto";
 
 if (typeof globalThis.ResizeObserver === "undefined") {
   class StubResizeObserver {

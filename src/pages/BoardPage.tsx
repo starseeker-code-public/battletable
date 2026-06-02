@@ -50,7 +50,7 @@ export const BoardPage = () => {
     (name: string) => {
       const stage = canvasRef.current?.getStage() ?? null;
       const thumb = stageThumbnail(stage, { width: 200, height: 147 }) ?? undefined;
-      saveBoard(name, boardConfig, tokens, terrain, undefined, thumb, background);
+      void saveBoard(name, boardConfig, tokens, terrain, undefined, thumb, background);
       setSaveOpen(false);
     },
     [boardConfig, tokens, terrain, background, saveBoard],
