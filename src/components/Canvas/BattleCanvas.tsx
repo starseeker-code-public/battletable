@@ -15,6 +15,9 @@ import { ChargeRange } from "./ChargeRange";
 import { ObjectiveRanges } from "./ObjectiveRanges";
 import { BackgroundImageLayer } from "./BackgroundImageLayer";
 import { CalibrationMarkers } from "./CalibrationMarkers";
+import { TargetingOverlay } from "./TargetingOverlay";
+import { DeepStrikeZones } from "./DeepStrikeZones";
+import { computeTargeting } from "@/lib/targeting";
 import { circleToPolygon, rectToPolygon, vDistance } from "@/lib/geometry";
 import { clampToBoard, snapPoint } from "@/lib/snap";
 import { computeLos } from "@/lib/los";
@@ -57,6 +60,8 @@ export const BattleCanvas = forwardRef<BattleCanvasHandle>((_props, ref) => {
   const background = useCanvasStore((s) => s.background);
   const calibrationPoints = useCanvasStore((s) => s.calibrationPoints);
   const addCalibrationPoint = useCanvasStore((s) => s.addCalibrationPoint);
+  const shooterId = useCanvasStore((s) => s.shooterId);
+  const deepStrikeSide = useCanvasStore((s) => s.deepStrikeSide);
 
   const placeToken = useCanvasStore((s) => s.placeToken);
   const addTerrain = useCanvasStore((s) => s.addTerrain);
@@ -304,6 +309,16 @@ export const BattleCanvas = forwardRef<BattleCanvasHandle>((_props, ref) => {
     [showChargeRange, tokens, selectedTokenIds],
   );
 
+  const shooter = useMemo(
+    () => (shooterId ? tokens.find((t) => t.id === shooterId) ?? null : null),
+    [shooterId, tokens],
+  );
+
+  const targeting = useMemo(() => {
+    if (!shooter) return null;
+    return computeTargeting(shooter, tokens, terrain);
+  }, [shooter, tokens, terrain]);
+
   const cursor = tool === "pan" ? "grab" : tool === "select" ? "default" : "crosshair";
 
   return (
@@ -361,6 +376,13 @@ export const BattleCanvas = forwardRef<BattleCanvasHandle>((_props, ref) => {
         </Layer>
 
         <Layer x={offsetX} y={offsetY} listening={false}>
+          {deepStrikeSide ? (
+            <DeepStrikeZones
+              tokens={tokens}
+              perspective={deepStrikeSide}
+              pxPerInch={pxPerInch}
+            />
+          ) : null}
           {showObjectiveRanges ? (
             <ObjectiveRanges terrain={terrain} pxPerInch={pxPerInch} />
           ) : null}
@@ -369,6 +391,14 @@ export const BattleCanvas = forwardRef<BattleCanvasHandle>((_props, ref) => {
           ))}
           {losResult && showLosRays ? (
             <LosRays result={losResult} pxPerInch={pxPerInch} />
+          ) : null}
+          {shooter && targeting ? (
+            <TargetingOverlay
+              shooter={shooter}
+              results={targeting}
+              weaponRange={shooter.weaponRange ?? 24}
+              pxPerInch={pxPerInch}
+            />
           ) : null}
         </Layer>
 

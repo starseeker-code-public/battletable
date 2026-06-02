@@ -74,6 +74,8 @@ export interface Token {
   toughness?: number;
   save?: number;
   wounds?: number;
+  /** Primary weapon range in inches; powers the "what can shoot what" feature. */
+  weaponRange?: number;
   label?: string;
 }
 
@@ -110,6 +112,7 @@ export type CanvasTool =
   | "place-terrain"
   | "measure"
   | "los"
+  | "shoot"
   | "pan";
 
 export interface CanvasSnapshot {
@@ -165,5 +168,6 @@ export interface PendingTokenDraft {
   toughness?: number;
   save?: number;
   wounds?: number;
+  weaponRange?: number;
   label?: string;
 }

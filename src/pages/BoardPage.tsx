@@ -9,6 +9,8 @@ import { GeneratorDialog } from "@/components/BoardLibrary/GeneratorDialog";
 import { RosterImportDialog } from "@/components/BoardLibrary/RosterImportDialog";
 import { MissionDialog } from "@/components/BoardLibrary/MissionDialog";
 import { BackgroundImageDialog } from "@/components/BoardLibrary/BackgroundImageDialog";
+import { SyncDialog } from "@/components/BoardLibrary/SyncDialog";
+import { useSyncStore } from "@/store/syncStore";
 import { useCanvasStore } from "@/store/canvasStore";
 import { serializeBoard, useSavedBoardsStore } from "@/store/savedBoardsStore";
 import type { SavedBoard } from "@/types/board";
@@ -41,6 +43,8 @@ export const BoardPage = () => {
   const [rosterOpen, setRosterOpen] = useState(false);
   const [missionOpen, setMissionOpen] = useState(false);
   const [backgroundOpen, setBackgroundOpen] = useState(false);
+  const [syncOpen, setSyncOpen] = useState(false);
+  const syncStatus = useSyncStore((s) => s.status);
 
   const handleSave = useCallback(
     (name: string) => {
@@ -133,6 +137,7 @@ export const BoardPage = () => {
       else if (e.key === "r" || e.key === "R") setTool("place-terrain");
       else if (e.key === "m" || e.key === "M") setTool("measure");
       else if (e.key === "l" || e.key === "L") setTool("los");
+      else if (e.key === "s" || e.key === "S") setTool("shoot");
       else if (e.key === "h" || e.key === "H") setTool("pan");
       else if (e.key === "o" || e.key === "O") setMissionOpen((v) => !v);
       else if (e.key === "p" || e.key === "P") setBackgroundOpen((v) => !v);
@@ -154,6 +159,8 @@ export const BoardPage = () => {
         onRoster={() => setRosterOpen(true)}
         onMission={() => setMissionOpen(true)}
         onBackground={() => setBackgroundOpen(true)}
+        onSync={() => setSyncOpen(true)}
+        syncStatus={syncStatus}
       />
       <div className="flex min-h-0 flex-1">
         <div className="flex min-h-0 flex-1 bg-slate-950">
@@ -192,6 +199,7 @@ export const BoardPage = () => {
         open={backgroundOpen}
         onClose={() => setBackgroundOpen(false)}
       />
+      <SyncDialog open={syncOpen} onClose={() => setSyncOpen(false)} />
     </div>
   );
 };

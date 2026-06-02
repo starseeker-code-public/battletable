@@ -121,7 +121,7 @@ export const PlaceTokenForm = () => {
         </div>
       </div>
 
-      <div className="grid grid-cols-4 gap-2">
+      <div className="grid grid-cols-5 gap-2">
         <NumberField
           label="M"
           value={draft.movement}
@@ -141,6 +141,11 @@ export const PlaceTokenForm = () => {
           label="W"
           value={draft.wounds}
           onChange={(v) => setDraft({ wounds: v })}
+        />
+        <NumberField
+          label="Rng"
+          value={draft.weaponRange}
+          onChange={(v) => setDraft({ weaponRange: v })}
         />
       </div>
 

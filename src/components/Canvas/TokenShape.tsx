@@ -42,6 +42,7 @@ export const TokenShape = ({ token, pxPerInch, selected }: Props) => {
   const updateMovement = useCanvasStore((s) => s.updateMovement);
   const cancelMovement = useCanvasStore((s) => s.cancelMovement);
   const pickLosTarget = useCanvasStore((s) => s.pickLosTarget);
+  const setShooter = useCanvasStore((s) => s.setShooter);
 
   const handleClick = useCallback(
     (e: KonvaEventObject<MouseEvent | Event>) => {
@@ -50,11 +51,15 @@ export const TokenShape = ({ token, pxPerInch, selected }: Props) => {
         pickLosTarget(tokenRef.current.id);
         return;
       }
+      if (tool === "shoot") {
+        setShooter(tokenRef.current.id);
+        return;
+      }
       if (tool === "select") {
         selectTokens([tokenRef.current.id]);
       }
     },
-    [tool, selectTokens, pickLosTarget],
+    [tool, selectTokens, pickLosTarget, setShooter],
   );
 
   const handleDragStart = useCallback(() => {

@@ -8,6 +8,7 @@ const TOOLS: Array<{ value: CanvasTool; label: string; hint: string }> = [
   { value: "place-terrain", label: "Ter", hint: "Place terrain (R)" },
   { value: "measure", label: "Mea", hint: "Measure distance (M)" },
   { value: "los", label: "LOS", hint: "Line of sight (L)" },
+  { value: "shoot", label: "Sht", hint: "What can shoot what (S)" },
   { value: "pan", label: "Pan", hint: "Pan board (H)" },
 ];
 
@@ -29,6 +30,8 @@ interface Props {
   onRoster: () => void;
   onMission: () => void;
   onBackground: () => void;
+  onSync: () => void;
+  syncStatus: "disconnected" | "connecting" | "connected" | "error";
 }
 
 export const Toolbar = ({
@@ -42,6 +45,8 @@ export const Toolbar = ({
   onRoster,
   onMission,
   onBackground,
+  onSync,
+  syncStatus,
 }: Props) => {
   const tool = useCanvasStore((s) => s.tool);
   const setTool = useCanvasStore((s) => s.setTool);
@@ -184,6 +189,31 @@ export const Toolbar = ({
           className="rounded-md bg-indigo-600 px-2 py-1 text-xs text-slate-50 hover:bg-indigo-500"
         >
           Photo
+        </button>
+        <button
+          type="button"
+          onClick={onSync}
+          className={[
+            "rounded-md px-2 py-1 text-xs text-slate-50",
+            syncStatus === "connected"
+              ? "bg-emerald-600 hover:bg-emerald-500"
+              : syncStatus === "connecting"
+                ? "bg-amber-600 hover:bg-amber-500"
+                : syncStatus === "error"
+                  ? "bg-red-600 hover:bg-red-500"
+                  : "bg-slate-700 hover:bg-slate-600",
+          ].join(" ")}
+          title={
+            syncStatus === "connected"
+              ? "Multiplayer: connected"
+              : syncStatus === "connecting"
+                ? "Multiplayer: connecting"
+                : syncStatus === "error"
+                  ? "Multiplayer: error (click to reconnect)"
+                  : "Multiplayer: disconnected"
+          }
+        >
+          Sync
         </button>
         <button
           type="button"

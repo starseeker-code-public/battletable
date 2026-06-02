@@ -42,6 +42,26 @@ export const TokenInspector = () => {
         />
       </label>
 
+      <label className="block">
+        <span className="text-xs text-slate-400">Weapon range (inches)</span>
+        <input
+          type="number"
+          min={0}
+          max={120}
+          step={1}
+          value={token.weaponRange ?? ""}
+          placeholder="24"
+          onChange={(e) => {
+            const v = e.target.value;
+            updateToken(token.id, {
+              weaponRange: v === "" ? undefined : Number(v),
+            });
+          }}
+          onBlur={() => pushHistory()}
+          className="mt-1 w-full rounded-md bg-slate-800 px-2 py-1 text-sm ring-1 ring-slate-700"
+        />
+      </label>
+
       <label className="flex items-center gap-2 text-xs">
         <input
           type="checkbox"

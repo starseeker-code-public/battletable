@@ -83,6 +83,10 @@ export interface CanvasStore {
   showLosRays: boolean;
   showChargeRange: boolean;
 
+  shooterId: string | null;
+  /** Toggleable deep-strike 9" exclusion overlay — null means hidden. */
+  deepStrikeSide: "blue" | "red" | null;
+
   activeDeploymentId: string | null;
   activePrimaryId: string | null;
   showObjectiveRanges: boolean;
@@ -110,6 +114,9 @@ export interface CanvasStore {
 
   pickLosTarget: (tokenId: string) => void;
   clearLos: () => void;
+
+  setShooter: (tokenId: string | null) => void;
+  setDeepStrikeSide: (side: "blue" | "red" | null) => void;
 
   applyDeployment: (mapId: string) => void;
   clearDeployment: () => void;
@@ -196,6 +203,9 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
   showLosRays: true,
   showChargeRange: false,
 
+  shooterId: null,
+  deepStrikeSide: null,
+
   activeDeploymentId: null,
   activePrimaryId: null,
   showObjectiveRanges: false,
@@ -220,6 +230,7 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
       movementTokenId: null,
       losFrom: tool === "los" ? s.losFrom : null,
       losTo: tool === "los" ? s.losTo : null,
+      shooterId: tool === "shoot" ? s.shooterId : null,
     })),
   setZoom: (zoom) => set({ zoom: Math.min(4, Math.max(0.25, zoom)) }),
   setPan: (pan) => set({ pan }),
@@ -236,6 +247,9 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
       return { losTo: tokenId };
     }),
   clearLos: () => set({ losFrom: null, losTo: null }),
+
+  setShooter: (shooterId) => set({ shooterId }),
+  setDeepStrikeSide: (deepStrikeSide) => set({ deepStrikeSide }),
 
   applyDeployment: (mapId) => {
     const map = DEPLOYMENT_MAP_INDEX[mapId];
@@ -403,6 +417,7 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
       selectedTokenIds: s.selectedTokenIds.filter((x) => !set0.has(x)),
       losFrom: s.losFrom && set0.has(s.losFrom) ? null : s.losFrom,
       losTo: s.losTo && set0.has(s.losTo) ? null : s.losTo,
+      shooterId: s.shooterId && set0.has(s.shooterId) ? null : s.shooterId,
     }));
     get().pushHistory();
   },
@@ -564,6 +579,8 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
       movementTokenId: null,
       losFrom: null,
       losTo: null,
+      shooterId: null,
+      deepStrikeSide: null,
       activeDeploymentId: null,
       activePrimaryId: null,
       background: null,
@@ -587,6 +604,8 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
       tool: "select",
       losFrom: null,
       losTo: null,
+      shooterId: null,
+      deepStrikeSide: null,
       activeDeploymentId: null,
       activePrimaryId: null,
       background: background ?? null,

@@ -5,6 +5,7 @@ import { TokenInspector } from "./TokenInspector";
 import { TerrainInspector } from "./TerrainInspector";
 import { MeasureInfo } from "./MeasureInfo";
 import { LosInfo } from "./LosInfo";
+import { ShootInfo } from "./ShootInfo";
 import { MissionWidget } from "./MissionWidget";
 
 interface Props {
@@ -24,6 +25,7 @@ export const SidePanel = ({ onOpenMissionDialog }: Props) => {
       {tool === "place-terrain" && <PlaceTerrainForm />}
       {tool === "measure" && <MeasureInfo />}
       {tool === "los" && <LosInfo />}
+      {tool === "shoot" && <ShootInfo />}
 
       {hasTokenSelection && <TokenInspector />}
       {hasTerrainSelection && <TerrainInspector />}

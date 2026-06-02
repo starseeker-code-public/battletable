@@ -11,6 +11,8 @@ export const MissionWidget = ({ onOpenMissionDialog }: Props) => {
   const showObjectiveRanges = useCanvasStore((s) => s.showObjectiveRanges);
   const setShowObjectiveRanges = useCanvasStore((s) => s.setShowObjectiveRanges);
   const clearDeployment = useCanvasStore((s) => s.clearDeployment);
+  const deepStrikeSide = useCanvasStore((s) => s.deepStrikeSide);
+  const setDeepStrikeSide = useCanvasStore((s) => s.setDeepStrikeSide);
 
   const deployment = activeDeploymentId
     ? DEPLOYMENT_MAP_INDEX[activeDeploymentId]
@@ -67,6 +69,48 @@ export const MissionWidget = ({ onOpenMissionDialog }: Props) => {
         />
         Show objective control range (3")
       </label>
+
+      <div>
+        <span className="text-xs text-slate-400">Deep-strike exclusion (9")</span>
+        <div className="mt-1 grid grid-cols-3 gap-2">
+          <button
+            type="button"
+            onClick={() => setDeepStrikeSide(null)}
+            className={[
+              "rounded-md px-2 py-1 text-[11px]",
+              deepStrikeSide === null
+                ? "bg-slate-700 text-slate-100"
+                : "bg-slate-800 text-slate-400 hover:bg-slate-700",
+            ].join(" ")}
+          >
+            Off
+          </button>
+          <button
+            type="button"
+            onClick={() => setDeepStrikeSide("blue")}
+            className={[
+              "rounded-md px-2 py-1 text-[11px]",
+              deepStrikeSide === "blue"
+                ? "bg-blue-600 text-white"
+                : "bg-slate-800 text-slate-400 hover:bg-slate-700",
+            ].join(" ")}
+          >
+            From blue
+          </button>
+          <button
+            type="button"
+            onClick={() => setDeepStrikeSide("red")}
+            className={[
+              "rounded-md px-2 py-1 text-[11px]",
+              deepStrikeSide === "red"
+                ? "bg-red-600 text-white"
+                : "bg-slate-800 text-slate-400 hover:bg-slate-700",
+            ].join(" ")}
+          >
+            From red
+          </button>
+        </div>
+      </div>
     </div>
   );
 };
