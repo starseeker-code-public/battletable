@@ -128,6 +128,50 @@ describe("canvasStore", () => {
     expect(useCanvasStore.getState().historyIndex).toBe(before);
   });
 
+  it("applyDeployment adds 7 overlay pieces and keeps existing non-overlay terrain", () => {
+    useCanvasStore.getState().addTerrain(wall(20, 20)); // 1 non-overlay
+    useCanvasStore.getState().applyDeployment("crucible-of-battle");
+    const state = useCanvasStore.getState();
+    const overlays = state.terrain.filter(
+      (t) =>
+        t.kind === "deployment-zone" ||
+        t.kind === "objective-marker" ||
+        t.kind === "no-mans-land",
+    );
+    expect(overlays.length).toBe(7); // 2 zones + 5 objectives
+    const nonOverlay = state.terrain.filter((t) => t.kind === "wall");
+    expect(nonOverlay.length).toBe(1);
+    expect(state.activeDeploymentId).toBe("crucible-of-battle");
+  });
+
+  it("applyDeployment twice does not duplicate overlays", () => {
+    useCanvasStore.getState().applyDeployment("crucible-of-battle");
+    const after1 = useCanvasStore.getState().terrain.length;
+    useCanvasStore.getState().applyDeployment("hammer-and-anvil");
+    const after2 = useCanvasStore.getState().terrain.length;
+    expect(after2).toBe(after1);
+    expect(useCanvasStore.getState().activeDeploymentId).toBe("hammer-and-anvil");
+  });
+
+  it("applyDeployment switches the board size to match the deployment map", () => {
+    useCanvasStore.getState().setBoardSize("22x30");
+    useCanvasStore.getState().applyDeployment("crucible-of-battle");
+    const cfg = useCanvasStore.getState().boardConfig;
+    expect(cfg.size).toBe("60x44");
+    expect(cfg.widthIn).toBe(60);
+    expect(cfg.heightIn).toBe(44);
+  });
+
+  it("clearDeployment removes only the overlay terrain", () => {
+    useCanvasStore.getState().addTerrain(wall(20, 20));
+    useCanvasStore.getState().applyDeployment("crucible-of-battle");
+    useCanvasStore.getState().clearDeployment();
+    const state = useCanvasStore.getState();
+    expect(state.activeDeploymentId).toBeNull();
+    expect(state.terrain.every((t) => t.kind === "wall")).toBe(true);
+    expect(state.terrain.length).toBe(1);
+  });
+
   it("replaceTerrain swaps the terrain set and pushes one history entry", () => {
     useCanvasStore.getState().addTerrain(wall(10, 10));
     const before = useCanvasStore.getState().historyIndex;

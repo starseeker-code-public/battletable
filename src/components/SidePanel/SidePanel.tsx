@@ -5,14 +5,21 @@ import { TokenInspector } from "./TokenInspector";
 import { TerrainInspector } from "./TerrainInspector";
 import { MeasureInfo } from "./MeasureInfo";
 import { LosInfo } from "./LosInfo";
+import { MissionWidget } from "./MissionWidget";
 
-export const SidePanel = () => {
+interface Props {
+  onOpenMissionDialog: () => void;
+}
+
+export const SidePanel = ({ onOpenMissionDialog }: Props) => {
   const tool = useCanvasStore((s) => s.tool);
   const hasTokenSelection = useCanvasStore((s) => s.selectedTokenIds.length > 0);
   const hasTerrainSelection = useCanvasStore((s) => s.selectedTerrainIds.length > 0);
 
   return (
     <aside className="flex w-72 shrink-0 flex-col gap-4 overflow-y-auto border-l border-slate-800 bg-slate-900/80 p-3">
+      <MissionWidget onOpenMissionDialog={onOpenMissionDialog} />
+
       {tool === "place-token" && <PlaceTokenForm />}
       {tool === "place-terrain" && <PlaceTerrainForm />}
       {tool === "measure" && <MeasureInfo />}

@@ -13,6 +13,8 @@ import type {
 } from "@/types/board";
 import { BASE_SIZE_IN, BOARD_SIZE_DIMENSIONS } from "@/types/board";
 import { clampToBoard } from "@/lib/snap";
+import { DEPLOYMENT_MAP_INDEX } from "@/data/missions";
+import { isMissionOverlay, missionToTerrain } from "@/lib/missions";
 
 const HISTORY_LIMIT = 50;
 const DEFAULT_PX_PER_INCH = 14;
@@ -79,6 +81,10 @@ export interface CanvasStore {
   showLosRays: boolean;
   showChargeRange: boolean;
 
+  activeDeploymentId: string | null;
+  activePrimaryId: string | null;
+  showObjectiveRanges: boolean;
+
   zoom: number;
   pan: Vec2;
   snapToGrid: boolean;
@@ -94,9 +100,14 @@ export interface CanvasStore {
   setSnapToGrid: (v: boolean) => void;
   setShowLosRays: (v: boolean) => void;
   setShowChargeRange: (v: boolean) => void;
+  setShowObjectiveRanges: (v: boolean) => void;
 
   pickLosTarget: (tokenId: string) => void;
   clearLos: () => void;
+
+  applyDeployment: (mapId: string) => void;
+  clearDeployment: () => void;
+  setActivePrimary: (id: string | null) => void;
 
   setBoardSize: (size: BoardSize) => void;
   setBoardName: (name: string) => void;
@@ -171,6 +182,10 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
   showLosRays: true,
   showChargeRange: false,
 
+  activeDeploymentId: null,
+  activePrimaryId: null,
+  showObjectiveRanges: false,
+
   zoom: 1,
   pan: { x: 0, y: 0 },
   snapToGrid: false,
@@ -195,6 +210,7 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
   setSnapToGrid: (snapToGrid) => set({ snapToGrid }),
   setShowLosRays: (showLosRays) => set({ showLosRays }),
   setShowChargeRange: (showChargeRange) => set({ showChargeRange }),
+  setShowObjectiveRanges: (showObjectiveRanges) => set({ showObjectiveRanges }),
 
   pickLosTarget: (tokenId) =>
     set((s) => {
@@ -203,6 +219,41 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
       return { losTo: tokenId };
     }),
   clearLos: () => set({ losFrom: null, losTo: null }),
+
+  applyDeployment: (mapId) => {
+    const map = DEPLOYMENT_MAP_INDEX[mapId];
+    if (!map) return;
+    const state = get();
+    // Switch board size if the deployment is sized for a different board so
+    // overlay polygons land on the table.
+    let cfg = state.boardConfig;
+    if (cfg.size !== map.boardSize) {
+      const dim = BOARD_SIZE_DIMENSIONS[map.boardSize];
+      cfg = { ...cfg, size: map.boardSize, widthIn: dim.widthIn, heightIn: dim.heightIn };
+    }
+    const nonOverlay = state.terrain.filter((t) => !isMissionOverlay(t));
+    const overlay = missionToTerrain(cfg.id, map);
+    set({
+      boardConfig: cfg,
+      terrain: [...overlay, ...nonOverlay],
+      activeDeploymentId: mapId,
+      selectedTerrainIds: [],
+    });
+    get().pushHistory();
+  },
+
+  clearDeployment: () => {
+    const state = get();
+    const nonOverlay = state.terrain.filter((t) => !isMissionOverlay(t));
+    set({
+      terrain: nonOverlay,
+      activeDeploymentId: null,
+      selectedTerrainIds: [],
+    });
+    get().pushHistory();
+  },
+
+  setActivePrimary: (id) => set({ activePrimaryId: id }),
 
   setBoardSize: (size) => {
     const dim = BOARD_SIZE_DIMENSIONS[size];
@@ -447,6 +498,8 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
       movementTokenId: null,
       losFrom: null,
       losTo: null,
+      activeDeploymentId: null,
+      activePrimaryId: null,
       history: [snapshotOf([], [])],
       historyIndex: 0,
     });
@@ -466,6 +519,8 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
       tool: "select",
       losFrom: null,
       losTo: null,
+      activeDeploymentId: null,
+      activePrimaryId: null,
       history: [snapshotOf(tokens, terrain)],
       historyIndex: 0,
     });

@@ -12,6 +12,7 @@ import { TerrainShape } from "./TerrainShape";
 import { MeasureLine } from "./MeasureLine";
 import { LosRays } from "./LosRays";
 import { ChargeRange } from "./ChargeRange";
+import { ObjectiveRanges } from "./ObjectiveRanges";
 import { circleToPolygon, rectToPolygon, vDistance } from "@/lib/geometry";
 import { clampToBoard, snapPoint } from "@/lib/snap";
 import { computeLos } from "@/lib/los";
@@ -50,6 +51,7 @@ export const BattleCanvas = forwardRef<BattleCanvasHandle>((_props, ref) => {
   const losTo = useCanvasStore((s) => s.losTo);
   const showLosRays = useCanvasStore((s) => s.showLosRays);
   const showChargeRange = useCanvasStore((s) => s.showChargeRange);
+  const showObjectiveRanges = useCanvasStore((s) => s.showObjectiveRanges);
 
   const placeToken = useCanvasStore((s) => s.placeToken);
   const addTerrain = useCanvasStore((s) => s.addTerrain);
@@ -343,6 +345,9 @@ export const BattleCanvas = forwardRef<BattleCanvasHandle>((_props, ref) => {
         </Layer>
 
         <Layer x={offsetX} y={offsetY} listening={false}>
+          {showObjectiveRanges ? (
+            <ObjectiveRanges terrain={terrain} pxPerInch={pxPerInch} />
+          ) : null}
           {chargeTokens.map((t) => (
             <ChargeRange key={t.id} token={t} pxPerInch={pxPerInch} />
           ))}

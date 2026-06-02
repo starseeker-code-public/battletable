@@ -7,6 +7,7 @@ import { LoadBoardDialog } from "@/components/BoardLibrary/LoadBoardDialog";
 import { ImportBoardDialog } from "@/components/BoardLibrary/ImportBoardDialog";
 import { GeneratorDialog } from "@/components/BoardLibrary/GeneratorDialog";
 import { RosterImportDialog } from "@/components/BoardLibrary/RosterImportDialog";
+import { MissionDialog } from "@/components/BoardLibrary/MissionDialog";
 import { useCanvasStore } from "@/store/canvasStore";
 import { serializeBoard, useSavedBoardsStore } from "@/store/savedBoardsStore";
 import type { SavedBoard } from "@/types/board";
@@ -36,6 +37,7 @@ export const BoardPage = () => {
   const [importOpen, setImportOpen] = useState(false);
   const [generatorOpen, setGeneratorOpen] = useState(false);
   const [rosterOpen, setRosterOpen] = useState(false);
+  const [missionOpen, setMissionOpen] = useState(false);
 
   const handleSave = useCallback(
     (name: string) => {
@@ -128,6 +130,7 @@ export const BoardPage = () => {
       else if (e.key === "m" || e.key === "M") setTool("measure");
       else if (e.key === "l" || e.key === "L") setTool("los");
       else if (e.key === "h" || e.key === "H") setTool("pan");
+      else if (e.key === "o" || e.key === "O") setMissionOpen((v) => !v);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -144,12 +147,13 @@ export const BoardPage = () => {
         onExportPng={handleExportPng}
         onGenerator={() => setGeneratorOpen(true)}
         onRoster={() => setRosterOpen(true)}
+        onMission={() => setMissionOpen(true)}
       />
       <div className="flex min-h-0 flex-1">
         <div className="flex min-h-0 flex-1 bg-slate-950">
           <BattleCanvas ref={canvasRef} />
         </div>
-        <SidePanel />
+        <SidePanel onOpenMissionDialog={() => setMissionOpen(true)} />
       </div>
 
       <SaveBoardDialog
@@ -177,6 +181,7 @@ export const BoardPage = () => {
         onClose={() => setGeneratorOpen(false)}
       />
       <RosterImportDialog open={rosterOpen} onClose={() => setRosterOpen(false)} />
+      <MissionDialog open={missionOpen} onClose={() => setMissionOpen(false)} />
     </div>
   );
 };
