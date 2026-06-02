@@ -2,6 +2,7 @@ import { useCanvasStore } from "@/store/canvasStore";
 import { useSavedBoardsStore } from "@/store/savedBoardsStore";
 import { useSyncStore } from "@/store/syncStore";
 import { useSettingsStore } from "@/store/settingsStore";
+import { useAutoSaveStatusStore } from "@/store/autoSaveStatusStore";
 
 export const AUTOSAVE_DRAFT_NAME = "Auto-save draft";
 export const AUTOSAVE_DEBOUNCE_MS = 4_000;
@@ -38,41 +39,50 @@ const runSave = async (): Promise<void> => {
   if (tokens.length === 0 && terrain.length === 0) return;
 
   const savedStore = useSavedBoardsStore.getState();
+  const status = useAutoSaveStatusStore.getState();
   const sourceId = canvas.currentBoardSourceId;
 
-  if (sourceId) {
-    // Update in place.
-    await savedStore.update(sourceId, {
-      name: canvas.boardConfig.name,
-      config: canvas.boardConfig,
-      tokens,
-      terrain,
-    });
-    return;
-  }
+  status.markSaving();
+  try {
+    if (sourceId) {
+      // Update in place.
+      await savedStore.update(sourceId, {
+        name: canvas.boardConfig.name,
+        config: canvas.boardConfig,
+        tokens,
+        terrain,
+      });
+      status.markSaved(canvas.boardConfig.name);
+      return;
+    }
 
-  // No source yet — reuse a single dedicated draft entry so we don't
-  // accumulate dozens of "Auto-save draft" rows.
-  const existingDraft = savedStore.boards.find((b) => b.name === AUTOSAVE_DRAFT_NAME);
-  if (existingDraft) {
-    await savedStore.update(existingDraft.id, {
-      config: canvas.boardConfig,
+    // No source yet — reuse a single dedicated draft entry so we don't
+    // accumulate dozens of "Auto-save draft" rows.
+    const existingDraft = savedStore.boards.find((b) => b.name === AUTOSAVE_DRAFT_NAME);
+    if (existingDraft) {
+      await savedStore.update(existingDraft.id, {
+        config: canvas.boardConfig,
+        tokens,
+        terrain,
+      });
+      canvas.setCurrentBoardSourceId(existingDraft.id);
+      status.markSaved(AUTOSAVE_DRAFT_NAME);
+      return;
+    }
+    const created = await savedStore.save(
+      AUTOSAVE_DRAFT_NAME,
+      canvas.boardConfig,
       tokens,
       terrain,
-    });
-    canvas.setCurrentBoardSourceId(existingDraft.id);
-    return;
+      "Auto-save",
+      undefined,
+      canvas.background,
+    );
+    canvas.setCurrentBoardSourceId(created.id);
+    status.markSaved(AUTOSAVE_DRAFT_NAME);
+  } catch (e) {
+    status.markError(e instanceof Error ? e.message : String(e));
   }
-  const created = await savedStore.save(
-    AUTOSAVE_DRAFT_NAME,
-    canvas.boardConfig,
-    tokens,
-    terrain,
-    "Auto-save",
-    undefined,
-    canvas.background,
-  );
-  canvas.setCurrentBoardSourceId(created.id);
 };
 
 const subscribeWhenEnabled = (handle: SchedulerHandle): void => {

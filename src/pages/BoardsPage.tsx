@@ -2,13 +2,14 @@ import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useSavedBoardsStore } from "@/store/savedBoardsStore";
 import { useCanvasStore } from "@/store/canvasStore";
-import { formatDistanceToNow } from "date-fns";
+import { useSettingsStore } from "@/store/settingsStore";
 import {
   BOARD_SORT_LABEL,
   filterBoardsByName,
   sortBoards,
   type BoardSortKey,
 } from "@/lib/boardListing";
+import { BoardCard } from "./BoardCard";
 
 const SORT_KEYS: BoardSortKey[] = ["recent", "name", "tokens", "terrain"];
 
@@ -18,11 +19,13 @@ export const BoardsPage = () => {
   const error = useSavedBoardsStore((s) => s.error);
   const migratedCount = useSavedBoardsStore((s) => s.migratedCount);
   const removeBoard = useSavedBoardsStore((s) => s.remove);
+  const updateBoard = useSavedBoardsStore((s) => s.update);
   const loadBoardIntoCanvas = useCanvasStore((s) => s.loadBoard);
   const navigate = useNavigate();
 
+  const sortKey = useSettingsStore((s) => s.boardsSortKey);
+  const setSortKey = useSettingsStore((s) => s.setBoardsSortKey);
   const [query, setQuery] = useState("");
-  const [sortKey, setSortKey] = useState<BoardSortKey>("recent");
 
   const visibleBoards = useMemo(
     () => sortBoards(filterBoardsByName(boards, query), sortKey),
@@ -94,48 +97,23 @@ export const BoardsPage = () => {
       ) : (
         <ul className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           {visibleBoards.map((b) => (
-            <li key={b.id} className="rounded-lg border border-slate-800 bg-slate-900/60 p-3">
-              {b.thumbnail ? (
-                <img
-                  src={b.thumbnail}
-                  alt=""
-                  className="mb-2 aspect-4/3 w-full rounded border border-slate-800 object-cover"
-                />
-              ) : (
-                <div className="mb-2 flex aspect-4/3 w-full items-center justify-center rounded bg-slate-800 text-xs text-slate-500">
-                  no preview
-                </div>
-              )}
-              <div className="text-sm font-semibold text-slate-100">{b.name}</div>
-              <div className="text-[11px] text-slate-400">
-                {b.config.widthIn}×{b.config.heightIn} · {b.tokens.length} tokens ·{" "}
-                {b.terrain.length} terrain
-              </div>
-              <div className="text-[11px] text-slate-500">
-                saved {formatDistanceToNow(b.updatedAt, { addSuffix: true })}
-              </div>
-              <div className="mt-2 flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    loadBoardIntoCanvas(b.config, b.tokens, b.terrain, b.background, b.id);
-                    navigate("/board");
-                  }}
-                  className="flex-1 rounded-md bg-sky-600 px-2 py-1 text-xs text-white hover:bg-sky-500"
-                >
-                  Open
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (window.confirm(`Delete "${b.name}"?`)) void removeBoard(b.id);
-                  }}
-                  className="rounded-md bg-red-600 px-2 py-1 text-xs text-white hover:bg-red-500"
-                >
-                  Delete
-                </button>
-              </div>
-            </li>
+            <BoardCard
+              key={b.id}
+              board={b}
+              onOpen={() => {
+                loadBoardIntoCanvas(b.config, b.tokens, b.terrain, b.background, b.id);
+                navigate("/board");
+              }}
+              onDelete={() => {
+                if (window.confirm(`Delete "${b.name}"?`)) void removeBoard(b.id);
+              }}
+              onRename={(next) => {
+                void updateBoard(b.id, {
+                  name: next,
+                  config: { ...b.config, name: next },
+                });
+              }}
+            />
           ))}
         </ul>
       )}

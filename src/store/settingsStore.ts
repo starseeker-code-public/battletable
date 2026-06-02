@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
+import type { BoardSortKey } from "@/lib/boardListing";
 
 export interface SettingsStore {
   rosterHost: string;
@@ -7,10 +8,13 @@ export interface SettingsStore {
   useMockRoster: boolean;
   /** When on, the canvas state is auto-saved a few seconds after each change. */
   autoSaveEnabled: boolean;
+  /** Last-used sort order on the Saved-boards page. Persists across sessions. */
+  boardsSortKey: BoardSortKey;
   setRosterHost: (host: string) => void;
   setRosterToken: (token: string) => void;
   setUseMockRoster: (v: boolean) => void;
   setAutoSaveEnabled: (v: boolean) => void;
+  setBoardsSortKey: (key: BoardSortKey) => void;
 }
 
 export const useSettingsStore = create<SettingsStore>()(
@@ -20,10 +24,12 @@ export const useSettingsStore = create<SettingsStore>()(
       rosterToken: "",
       useMockRoster: true,
       autoSaveEnabled: false,
+      boardsSortKey: "recent",
       setRosterHost: (rosterHost) => set({ rosterHost }),
       setRosterToken: (rosterToken) => set({ rosterToken }),
       setUseMockRoster: (useMockRoster) => set({ useMockRoster }),
       setAutoSaveEnabled: (autoSaveEnabled) => set({ autoSaveEnabled }),
+      setBoardsSortKey: (boardsSortKey) => set({ boardsSortKey }),
     }),
     {
       name: "battletable.settings",

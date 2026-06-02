@@ -5,6 +5,7 @@ import { __runAutoSaveNow, AUTOSAVE_DRAFT_NAME } from "../autoSave";
 import { useCanvasStore } from "@/store/canvasStore";
 import { useSettingsStore } from "@/store/settingsStore";
 import { useSyncStore } from "@/store/syncStore";
+import { useAutoSaveStatusStore } from "@/store/autoSaveStatusStore";
 import {
   BattleTableDb,
   __setDbForTests,
@@ -18,6 +19,7 @@ const reset = async () => {
   useCanvasStore.getState().resetBoard();
   useSettingsStore.setState({ autoSaveEnabled: false });
   useSyncStore.setState({ applyingRemote: false });
+  useAutoSaveStatusStore.getState().reset();
   useSavedBoardsStore.setState({
     boards: [],
     ready: false,
@@ -89,6 +91,22 @@ describe("auto-save scheduler (immediate trigger)", () => {
     expect(state.boards).toHaveLength(1);
     expect(state.boards[0].name).toBe("Explicit");
     expect(state.boards[0].tokens).toHaveLength(1);
+  });
+
+  it("updates the autoSaveStatusStore on success", async () => {
+    useSettingsStore.getState().setAutoSaveEnabled(true);
+    useCanvasStore.getState().placeToken({ x: 5, y: 5 });
+    await __runAutoSaveNow();
+    const status = useAutoSaveStatusStore.getState();
+    expect(status.status).toBe("saved");
+    expect(status.lastSavedAt).not.toBeNull();
+    expect(status.lastSavedName).toBe(AUTOSAVE_DRAFT_NAME);
+  });
+
+  it("does not touch the status store while disabled", async () => {
+    useCanvasStore.getState().placeToken({ x: 5, y: 5 });
+    await __runAutoSaveNow();
+    expect(useAutoSaveStatusStore.getState().status).toBe("idle");
   });
 
   it("skips when applyingRemote is true (avoids echoing multiplayer state)", async () => {

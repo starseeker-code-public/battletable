@@ -2,6 +2,7 @@ import { useCanvasStore } from "@/store/canvasStore";
 import type { CanvasTool, BoardSize, RulesEdition } from "@/types/board";
 import { EDITION_LABEL, RULES_EDITIONS } from "@/data/rules";
 import { ToolButton } from "./ToolButton";
+import { AutoSaveBadge } from "./AutoSaveBadge";
 
 const TOOLS: Array<{ value: CanvasTool; label: string; hint: string }> = [
   { value: "select", label: "Sel", hint: "Select / move (V)" },
@@ -82,6 +83,7 @@ export const Toolbar = ({
         className="w-44 rounded-md bg-slate-800 px-2 py-1 text-sm text-slate-100 outline-none ring-1 ring-slate-700 focus:ring-amber-400"
         aria-label="Board name"
       />
+      <AutoSaveBadge />
       <select
         value={boardConfig.size}
         onChange={(e) => setBoardSize(e.target.value as BoardSize)}
