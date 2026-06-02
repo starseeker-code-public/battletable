@@ -1,11 +1,11 @@
 import { Circle, Group } from "react-konva";
 import type { Terrain } from "@/types/board";
-
-const OBJECTIVE_CONTROL_RADIUS_IN = 3;
+import { getRulesProfile, type RulesEdition } from "@/data/rules";
 
 interface Props {
   terrain: Terrain[];
   pxPerInch: number;
+  rulesEdition: RulesEdition;
 }
 
 /**
@@ -13,8 +13,9 @@ interface Props {
  * if at least one of its models is wholly within 3" of the marker. Render the
  * 3" disc around every objective on the board.
  */
-export const ObjectiveRanges = ({ terrain, pxPerInch }: Props) => {
+export const ObjectiveRanges = ({ terrain, pxPerInch, rulesEdition }: Props) => {
   const objectives = terrain.filter((t) => t.kind === "objective-marker");
+  const { objectiveControlRadiusIn } = getRulesProfile(rulesEdition);
   return (
     <Group listening={false}>
       {objectives.map((o) => (
@@ -22,7 +23,7 @@ export const ObjectiveRanges = ({ terrain, pxPerInch }: Props) => {
           key={o.id}
           x={o.position.x * pxPerInch}
           y={o.position.y * pxPerInch}
-          radius={OBJECTIVE_CONTROL_RADIUS_IN * pxPerInch}
+          radius={objectiveControlRadiusIn * pxPerInch}
           fill="rgba(250, 204, 21, 0.06)"
           stroke="rgba(250, 204, 21, 0.5)"
           strokeWidth={1}

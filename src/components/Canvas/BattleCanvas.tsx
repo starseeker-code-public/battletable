@@ -381,13 +381,23 @@ export const BattleCanvas = forwardRef<BattleCanvasHandle>((_props, ref) => {
               tokens={tokens}
               perspective={deepStrikeSide}
               pxPerInch={pxPerInch}
+              rulesEdition={boardConfig.rulesEdition}
             />
           ) : null}
           {showObjectiveRanges ? (
-            <ObjectiveRanges terrain={terrain} pxPerInch={pxPerInch} />
+            <ObjectiveRanges
+              terrain={terrain}
+              pxPerInch={pxPerInch}
+              rulesEdition={boardConfig.rulesEdition}
+            />
           ) : null}
           {chargeTokens.map((t) => (
-            <ChargeRange key={t.id} token={t} pxPerInch={pxPerInch} />
+            <ChargeRange
+              key={t.id}
+              token={t}
+              pxPerInch={pxPerInch}
+              rulesEdition={boardConfig.rulesEdition}
+            />
           ))}
           {losResult && showLosRays ? (
             <LosRays result={losResult} pxPerInch={pxPerInch} />

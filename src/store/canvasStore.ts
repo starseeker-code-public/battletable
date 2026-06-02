@@ -17,6 +17,7 @@ import { clampToBoard } from "@/lib/snap";
 import { DEPLOYMENT_MAP_INDEX } from "@/data/missions";
 import { isMissionOverlay, missionToTerrain } from "@/lib/missions";
 import { recalibrateFromTwoPoints, repositionAroundAnchor } from "@/lib/background";
+import { DEFAULT_RULES_EDITION, type RulesEdition } from "@/data/rules";
 
 const HISTORY_LIMIT = 50;
 const DEFAULT_PX_PER_INCH = 14;
@@ -27,6 +28,7 @@ const now = (): number => Date.now();
 const createBoardConfig = (
   size: BoardSize = "60x44",
   name = "Untitled board",
+  rulesEdition: RulesEdition = DEFAULT_RULES_EDITION,
 ): BoardConfig => {
   const dim = BOARD_SIZE_DIMENSIONS[size];
   return {
@@ -37,6 +39,7 @@ const createBoardConfig = (
     heightIn: dim.heightIn,
     pxPerInch: DEFAULT_PX_PER_INCH,
     gridInches: DEFAULT_GRID_INCHES,
+    rulesEdition,
     createdAt: now(),
     updatedAt: now(),
   };
@@ -131,6 +134,7 @@ export interface CanvasStore {
 
   setBoardSize: (size: BoardSize) => void;
   setBoardName: (name: string) => void;
+  setRulesEdition: (edition: RulesEdition) => void;
 
   setTokenDraft: (d: Partial<PendingTokenDraft>) => void;
   setTerrainDraft: (d: Partial<PendingTerrainDraft>) => void;
@@ -351,6 +355,11 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
 
   setBoardName: (name) =>
     set((s) => ({ boardConfig: { ...s.boardConfig, name, updatedAt: now() } })),
+
+  setRulesEdition: (rulesEdition) =>
+    set((s) => ({
+      boardConfig: { ...s.boardConfig, rulesEdition, updatedAt: now() },
+    })),
 
   setTokenDraft: (d) => set((s) => ({ tokenDraft: { ...s.tokenDraft, ...d } })),
   setTerrainDraft: (d) => set((s) => ({ terrainDraft: { ...s.terrainDraft, ...d } })),
@@ -591,8 +600,14 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
   },
 
   loadBoard: (config, tokens, terrain, background) => {
+    // Boards saved before the `rulesEdition` field existed default to 10ed.
+    const migratedConfig: BoardConfig = {
+      ...config,
+      rulesEdition: config.rulesEdition ?? DEFAULT_RULES_EDITION,
+      updatedAt: now(),
+    };
     set({
-      boardConfig: { ...config, updatedAt: now() },
+      boardConfig: migratedConfig,
       tokens: tokens.map((t) => ({ ...t, boardId: config.id })),
       terrain: terrain.map((t) => ({
         ...t,

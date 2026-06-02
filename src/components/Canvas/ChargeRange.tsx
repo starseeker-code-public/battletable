@@ -1,15 +1,15 @@
 import { Circle, Group } from "react-konva";
 import type { Token } from "@/types/board";
+import { getRulesProfile, type RulesEdition } from "@/data/rules";
 
 interface Props {
   token: Token;
   pxPerInch: number;
+  rulesEdition: RulesEdition;
 }
 
-const CHARGE_MAX_IN = 12;
-const CHARGE_TYPICAL_IN = 6;
-
-export const ChargeRange = ({ token, pxPerInch }: Props) => {
+export const ChargeRange = ({ token, pxPerInch, rulesEdition }: Props) => {
+  const { chargeMaxIn, chargeTypicalIn } = getRulesProfile(rulesEdition);
   const cx = token.position.x * pxPerInch;
   const cy = token.position.y * pxPerInch;
   return (
@@ -17,7 +17,7 @@ export const ChargeRange = ({ token, pxPerInch }: Props) => {
       <Circle
         x={cx}
         y={cy}
-        radius={CHARGE_MAX_IN * pxPerInch}
+        radius={chargeMaxIn * pxPerInch}
         fill="rgba(250, 204, 21, 0.08)"
         stroke="rgba(250, 204, 21, 0.55)"
         strokeWidth={1}
@@ -26,7 +26,7 @@ export const ChargeRange = ({ token, pxPerInch }: Props) => {
       <Circle
         x={cx}
         y={cy}
-        radius={CHARGE_TYPICAL_IN * pxPerInch}
+        radius={chargeTypicalIn * pxPerInch}
         fill="rgba(34, 197, 94, 0.08)"
         stroke="rgba(34, 197, 94, 0.7)"
         strokeWidth={1}

@@ -83,6 +83,17 @@ export const SettingsPage = () => {
       </section>
 
       <section className="rounded-md bg-slate-900/60 p-4 text-sm">
+        <h2 className="text-sm font-semibold text-slate-100">Rules edition</h2>
+        <p className="mt-1 text-xs text-slate-400">
+          BattleTable supports per-board rules editions via the toolbar selector. Rule
+          constants (objective control range, deep-strike exclusion, charge ranges, LOS
+          sampling) are sourced from <code>src/data/rules.ts</code>. The 11th-edition entry
+          is a placeholder copy of 10th — update those values as GW publishes the new
+          ruleset. Boards saved under one edition keep their edition on reload.
+        </p>
+      </section>
+
+      <section className="rounded-md bg-slate-900/60 p-4 text-sm">
         <h2 className="text-sm font-semibold text-slate-100">Offline / install</h2>
         <p className="mt-1 text-xs text-slate-400">
           BattleTable installs as a PWA — the service worker caches the app shell so it

@@ -17,6 +17,7 @@ const config: BoardConfig = {
   heightIn: 44,
   pxPerInch: 14,
   gridInches: 6,
+  rulesEdition: "10ed",
   createdAt: 0,
   updatedAt: 0,
 };

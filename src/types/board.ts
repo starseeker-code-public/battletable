@@ -5,6 +5,12 @@ export interface Vec2 {
 
 export type BoardSize = "60x44" | "60x48" | "44x30" | "22x30";
 
+/**
+ * Re-exported here so consumers can import the type from a single place.
+ * Defined in {@link "@/data/rules"} alongside the per-edition constants.
+ */
+export type RulesEdition = "10ed" | "11ed";
+
 export interface BoardConfig {
   id: string;
   name: string;
@@ -13,6 +19,8 @@ export interface BoardConfig {
   heightIn: number;
   pxPerInch: number;
   gridInches: number;
+  /** Which 40K rulebook edition's constants apply to this board. */
+  rulesEdition: RulesEdition;
   createdAt: number;
   updatedAt: number;
 }

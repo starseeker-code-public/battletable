@@ -8,6 +8,7 @@ import type {
   Terrain,
   Token,
 } from "@/types/board";
+import { DEFAULT_RULES_EDITION } from "@/data/rules";
 
 const STORAGE_KEY = "battletable.boards";
 
@@ -67,10 +68,15 @@ export const useSavedBoardsStore = create<SavedBoardsStore>()(
           const parsed = JSON.parse(raw) as Partial<SavedBoard>;
           if (!parsed.config || !parsed.tokens || !parsed.terrain) return null;
           const now = Date.now();
+          const importedConfig = parsed.config as BoardConfig;
+          const migratedConfig: BoardConfig = {
+            ...importedConfig,
+            rulesEdition: importedConfig.rulesEdition ?? DEFAULT_RULES_EDITION,
+          };
           const board: SavedBoard = {
             id: ulid(),
             name: parsed.name ?? "Imported board",
-            config: parsed.config as BoardConfig,
+            config: migratedConfig,
             tokens: (parsed.tokens as Token[]).map((t) => ({ ...t })),
             terrain: (parsed.terrain as Terrain[]).map((t) => ({
               ...t,

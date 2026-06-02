@@ -1,5 +1,6 @@
 import { useCanvasStore } from "@/store/canvasStore";
-import type { CanvasTool, BoardSize } from "@/types/board";
+import type { CanvasTool, BoardSize, RulesEdition } from "@/types/board";
+import { EDITION_LABEL, RULES_EDITIONS } from "@/data/rules";
 import { ToolButton } from "./ToolButton";
 
 const TOOLS: Array<{ value: CanvasTool; label: string; hint: string }> = [
@@ -59,6 +60,7 @@ export const Toolbar = ({
   const boardConfig = useCanvasStore((s) => s.boardConfig);
   const setBoardSize = useCanvasStore((s) => s.setBoardSize);
   const setBoardName = useCanvasStore((s) => s.setBoardName);
+  const setRulesEdition = useCanvasStore((s) => s.setRulesEdition);
   const undo = useCanvasStore((s) => s.undo);
   const redo = useCanvasStore((s) => s.redo);
   const historyIndex = useCanvasStore((s) => s.historyIndex);
@@ -89,6 +91,19 @@ export const Toolbar = ({
         {BOARD_SIZES.map((b) => (
           <option key={b.value} value={b.value}>
             {b.label}
+          </option>
+        ))}
+      </select>
+      <select
+        value={boardConfig.rulesEdition}
+        onChange={(e) => setRulesEdition(e.target.value as RulesEdition)}
+        className="rounded-md bg-slate-800 px-2 py-1 text-sm text-slate-100 ring-1 ring-slate-700"
+        aria-label="Rules edition"
+        title="Which edition's rule constants (objective range, deep-strike, charge) apply"
+      >
+        {RULES_EDITIONS.map((e) => (
+          <option key={e} value={e}>
+            {EDITION_LABEL[e]}
           </option>
         ))}
       </select>

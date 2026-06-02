@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { useCanvasStore } from "../canvasStore";
 import { rectToPolygon } from "@/lib/geometry";
-import type { Terrain } from "@/types/board";
+import type { BoardConfig, Terrain } from "@/types/board";
 
 const resetStore = () => useCanvasStore.getState().resetBoard("60x44", "Test");
 
@@ -75,6 +75,32 @@ describe("canvasStore", () => {
     const id = useCanvasStore.getState().terrain[0].id;
     useCanvasStore.getState().deleteTerrain([id]);
     expect(useCanvasStore.getState().terrain).toHaveLength(0);
+  });
+
+  it("new boards default to the 10th-edition ruleset", () => {
+    expect(useCanvasStore.getState().boardConfig.rulesEdition).toBe("10ed");
+  });
+
+  it("setRulesEdition updates the active board's edition", () => {
+    useCanvasStore.getState().setRulesEdition("11ed");
+    expect(useCanvasStore.getState().boardConfig.rulesEdition).toBe("11ed");
+  });
+
+  it("loadBoard migrates legacy boards (no rulesEdition field) to 10ed", () => {
+    // Simulate a board saved before rulesEdition existed by omitting the field.
+    const legacyConfig = {
+      id: "legacy",
+      name: "Legacy",
+      size: "60x44",
+      widthIn: 60,
+      heightIn: 44,
+      pxPerInch: 14,
+      gridInches: 6,
+      createdAt: 0,
+      updatedAt: 0,
+    } as unknown as BoardConfig;
+    useCanvasStore.getState().loadBoard(legacyConfig, [], []);
+    expect(useCanvasStore.getState().boardConfig.rulesEdition).toBe("10ed");
   });
 
   it("changes board size updates dimensions", () => {
