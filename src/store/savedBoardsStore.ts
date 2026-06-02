@@ -10,15 +10,21 @@ import type {
 import { DEFAULT_RULES_EDITION } from "@/data/rules";
 import {
   deleteBoard,
-  listBoards,
+  getBoard,
+  listBoardsLite,
   migrateLegacyLocalStorage,
   putBoard,
   updateBoardFields,
+  type SavedBoardLite,
 } from "@/lib/boardDb";
 
 export interface SavedBoardsStore {
-  /** Cached, periodically-refreshed snapshot of the IndexedDB contents. */
-  boards: SavedBoard[];
+  /**
+   * Cached lightweight projection of the IndexedDB contents. Excludes the
+   * background-image data URL — that's only fetched when a board is opened
+   * (see `loadFull`).
+   */
+  boards: SavedBoardLite[];
   /** True once the initial load (and one-time localStorage migration) completes. */
   ready: boolean;
   /** Last error from a Dexie call, surfaced for UI. */
@@ -28,6 +34,8 @@ export interface SavedBoardsStore {
 
   /** Idempotent. Safe to call multiple times. */
   refresh: () => Promise<void>;
+  /** Fetch the FULL record for a board id, including its background image. */
+  loadFull: (id: string) => Promise<SavedBoard | undefined>;
   save: (
     name: string,
     config: BoardConfig,
@@ -54,6 +62,11 @@ const handleError = (set: (p: Partial<SavedBoardsStore>) => void, e: unknown): v
   console.error("[savedBoardsStore]", message);
 };
 
+const toLite = (board: SavedBoard): SavedBoardLite => {
+  const { background: _bg, ...rest } = board;
+  return rest;
+};
+
 export const useSavedBoardsStore = create<SavedBoardsStore>((set, get) => ({
   boards: [],
   ready: false,
@@ -62,11 +75,20 @@ export const useSavedBoardsStore = create<SavedBoardsStore>((set, get) => ({
 
   refresh: async () => {
     try {
-      const boards = await listBoards();
+      const boards = await listBoardsLite();
       set({ boards, ready: true, error: null });
     } catch (e) {
       handleError(set, e);
       set({ ready: true });
+    }
+  },
+
+  loadFull: async (id) => {
+    try {
+      return await getBoard(id);
+    } catch (e) {
+      handleError(set, e);
+      return undefined;
     }
   },
 
@@ -89,7 +111,7 @@ export const useSavedBoardsStore = create<SavedBoardsStore>((set, get) => ({
     };
     try {
       await putBoard(board);
-      set({ boards: [board, ...get().boards], error: null });
+      set({ boards: [toLite(board), ...get().boards], error: null });
     } catch (e) {
       handleError(set, e);
     }
@@ -142,7 +164,7 @@ export const useSavedBoardsStore = create<SavedBoardsStore>((set, get) => ({
         updatedAt: now,
       };
       await putBoard(board);
-      set({ boards: [board, ...get().boards], error: null });
+      set({ boards: [toLite(board), ...get().boards], error: null });
       return board;
     } catch (e) {
       handleError(set, e);

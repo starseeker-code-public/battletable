@@ -75,11 +75,30 @@ const clickGridPattern = async (
   }
 };
 
+/**
+ * The first-launch onboarding overlay auto-opens on every fresh browser
+ * context (Playwright isolates storage per test). Each test needs to
+ * dismiss it before interacting with the canvas / toolbar.
+ */
+const dismissOnboarding = async (page: Page): Promise<void> => {
+  const button = page.getByRole("button", { name: "Got it" });
+  // The dialog is lazy-loaded, so wait briefly for it. If it doesn't appear
+  // within the timeout we assume it was already dismissed.
+  try {
+    await button.waitFor({ state: "visible", timeout: 3000 });
+  } catch {
+    return;
+  }
+  await button.click();
+  await expect(button).toBeHidden();
+};
+
 test.describe("BattleTable smoke", () => {
   test("places tokens + terrain, saves, reloads, restores identical state", async ({
     page,
   }) => {
     await page.goto("/");
+    await dismissOnboarding(page);
 
     // Initial empty board.
     await expect(page.getByTestId("status-bar")).toBeVisible();
@@ -123,6 +142,7 @@ test.describe("BattleTable smoke", () => {
 
   test("save-over updates the existing entry in place (no duplicate)", async ({ page }) => {
     await page.goto("/");
+    await dismissOnboarding(page);
 
     // Place 2 tokens, then save as a new board.
     await clickGridPattern(page, 2, "place-token", "top");
@@ -174,6 +194,7 @@ test.describe("BattleTable smoke", () => {
 
   test("Saved-boards page filters by search query", async ({ page }) => {
     await page.goto("/");
+    await dismissOnboarding(page);
 
     // Save two boards with distinct names so we can search between them.
     const saveOne = async (boardName: string) => {
@@ -223,6 +244,7 @@ test.describe("BattleTable smoke", () => {
     page,
   }) => {
     await page.goto("/");
+    await dismissOnboarding(page);
     await waitForTokens(page, 0);
 
     // Placing 3 tokens in quick succession collapses into one undo entry

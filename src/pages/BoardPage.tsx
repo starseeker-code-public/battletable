@@ -71,6 +71,7 @@ export const BoardPage = () => {
   const saveBoard = useSavedBoardsStore((s) => s.save);
   const updateSavedBoard = useSavedBoardsStore((s) => s.update);
   const removeBoard = useSavedBoardsStore((s) => s.remove);
+  const loadFullBoard = useSavedBoardsStore((s) => s.loadFull);
   const boards = useSavedBoardsStore((s) => s.boards);
 
   const sourceBoard = currentBoardSourceId
@@ -119,19 +120,22 @@ export const BoardPage = () => {
   );
 
   const handleLoad = useCallback(
-    (id: string) => {
-      const board = boards.find((b) => b.id === id);
-      if (!board) return;
+    async (id: string) => {
+      // Fetch the full record (with background image) on open; the cached
+      // list snapshot intentionally drops the background to keep the list
+      // payload small.
+      const full = await loadFullBoard(id);
+      if (!full) return;
       loadBoardIntoCanvas(
-        board.config,
-        board.tokens,
-        board.terrain,
-        board.background,
-        board.id,
+        full.config,
+        full.tokens,
+        full.terrain,
+        full.background,
+        full.id,
       );
       setLoadOpen(false);
     },
-    [boards, loadBoardIntoCanvas],
+    [loadFullBoard, loadBoardIntoCanvas],
   );
 
   const handleExport = useCallback(() => {

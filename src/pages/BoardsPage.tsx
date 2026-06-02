@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useSavedBoardsStore } from "@/store/savedBoardsStore";
 import { useCanvasStore } from "@/store/canvasStore";
@@ -20,17 +20,50 @@ export const BoardsPage = () => {
   const migratedCount = useSavedBoardsStore((s) => s.migratedCount);
   const removeBoard = useSavedBoardsStore((s) => s.remove);
   const updateBoard = useSavedBoardsStore((s) => s.update);
+  const loadFullBoard = useSavedBoardsStore((s) => s.loadFull);
   const loadBoardIntoCanvas = useCanvasStore((s) => s.loadBoard);
   const navigate = useNavigate();
 
   const sortKey = useSettingsStore((s) => s.boardsSortKey);
   const setSortKey = useSettingsStore((s) => s.setBoardsSortKey);
   const [query, setQuery] = useState("");
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
 
   const visibleBoards = useMemo(
     () => sortBoards(filterBoardsByName(boards, query), sortKey),
     [boards, query, sortKey],
   );
+
+  const visibleSelectedCount = useMemo(
+    () => visibleBoards.reduce((n, b) => n + (selectedIds.has(b.id) ? 1 : 0), 0),
+    [visibleBoards, selectedIds],
+  );
+
+  const toggleSelected = useCallback((id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+
+  const selectAllVisible = useCallback(() => {
+    setSelectedIds(new Set(visibleBoards.map((b) => b.id)));
+  }, [visibleBoards]);
+
+  const clearSelection = useCallback(() => setSelectedIds(new Set()), []);
+
+  const deleteSelected = useCallback(async () => {
+    const ids = Array.from(selectedIds);
+    if (ids.length === 0) return;
+    if (!window.confirm(`Delete ${ids.length} board${ids.length === 1 ? "" : "s"}?`)) {
+      return;
+    }
+    // Sequential to keep error reporting simple; IndexedDB is fast enough.
+    for (const id of ids) await removeBoard(id);
+    setSelectedIds(new Set());
+  }, [selectedIds, removeBoard]);
 
   return (
     <div className="flex flex-1 flex-col overflow-y-auto p-6 text-slate-200">
@@ -80,6 +113,40 @@ export const BoardsPage = () => {
         </div>
       ) : null}
 
+      {selectedIds.size > 0 ? (
+        <div
+          className="mt-3 flex flex-wrap items-center gap-2 rounded-md bg-slate-800/70 px-3 py-2 text-xs"
+          data-testid="boards-bulk-actions"
+        >
+          <span className="text-slate-300">
+            {selectedIds.size} selected
+          </span>
+          {visibleSelectedCount < visibleBoards.length ? (
+            <button
+              type="button"
+              onClick={selectAllVisible}
+              className="rounded bg-slate-700 px-2 py-0.5 text-slate-200 hover:bg-slate-600"
+            >
+              Select all visible
+            </button>
+          ) : null}
+          <button
+            type="button"
+            onClick={clearSelection}
+            className="rounded bg-slate-700 px-2 py-0.5 text-slate-200 hover:bg-slate-600"
+          >
+            Clear
+          </button>
+          <button
+            type="button"
+            onClick={() => void deleteSelected()}
+            className="ml-auto rounded bg-red-600 px-3 py-1 font-semibold text-white hover:bg-red-500"
+          >
+            Delete {selectedIds.size}
+          </button>
+        </div>
+      ) : null}
+
       {error ? (
         <div className="mt-6 rounded-md bg-red-900/40 p-6 text-sm text-red-200">{error}</div>
       ) : !ready ? (
@@ -100,8 +167,20 @@ export const BoardsPage = () => {
             <BoardCard
               key={b.id}
               board={b}
-              onOpen={() => {
-                loadBoardIntoCanvas(b.config, b.tokens, b.terrain, b.background, b.id);
+              selected={selectedIds.has(b.id)}
+              onToggleSelected={() => toggleSelected(b.id)}
+              onOpen={async () => {
+                // Fetch the full record (including the background image) only
+                // when the user actually opens this board.
+                const full = await loadFullBoard(b.id);
+                if (!full) return;
+                loadBoardIntoCanvas(
+                  full.config,
+                  full.tokens,
+                  full.terrain,
+                  full.background,
+                  full.id,
+                );
                 navigate("/board");
               }}
               onDelete={() => {

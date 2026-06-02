@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useAutoSaveStatusStore } from "@/store/autoSaveStatusStore";
 import { useSettingsStore } from "@/store/settingsStore";
+import { useReducedMotion } from "@/lib/useReducedMotion";
 
 const formatRelative = (ts: number, now: number): string => {
   const seconds = Math.max(0, Math.round((now - ts) / 1000));
@@ -19,13 +20,16 @@ export const AutoSaveBadge = () => {
   const lastSavedAt = useAutoSaveStatusStore((s) => s.lastSavedAt);
   const errorMessage = useAutoSaveStatusStore((s) => s.errorMessage);
 
-  // Tick once a second when the badge is visible so the "Ns ago" stays fresh.
+  // Tick the "Ns ago" readout. Users with `prefers-reduced-motion: reduce`
+  // see a 30 s tick (and a different label) instead of the chatty 1 s update.
+  const reducedMotion = useReducedMotion();
+  const tickInterval = reducedMotion ? 30_000 : 1_000;
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!enabled) return;
-    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    const id = window.setInterval(() => setNow(Date.now()), tickInterval);
     return () => window.clearInterval(id);
-  }, [enabled]);
+  }, [enabled, tickInterval]);
 
   if (!enabled) return null;
 

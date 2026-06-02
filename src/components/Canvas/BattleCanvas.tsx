@@ -451,13 +451,23 @@ export const BattleCanvas = forwardRef<BattleCanvasHandle>((_props, ref) => {
     [setZoom, zoom],
   );
 
+  // Split the shooter/target lookup from the LOS computation so dragging an
+  // unrelated token doesn't trigger an 81-ray recompute. The inner memo only
+  // recomputes when the actual shooter / target / terrain references change.
+  // moveToken returns a new tokens array but reuses the same references for
+  // untouched tokens, so `losShooter` stays stable when an unrelated token moves.
+  const losShooter = useMemo(
+    () => (losFrom ? tokens.find((t) => t.id === losFrom) ?? null : null),
+    [losFrom, tokens],
+  );
+  const losTarget = useMemo(
+    () => (losTo ? tokens.find((t) => t.id === losTo) ?? null : null),
+    [losTo, tokens],
+  );
   const losResult = useMemo(() => {
-    if (!losFrom || !losTo || losFrom === losTo) return null;
-    const shooter = tokens.find((t) => t.id === losFrom);
-    const target = tokens.find((t) => t.id === losTo);
-    if (!shooter || !target) return null;
-    return computeLos(shooter, target, terrain);
-  }, [losFrom, losTo, tokens, terrain]);
+    if (!losShooter || !losTarget || losShooter.id === losTarget.id) return null;
+    return computeLos(losShooter, losTarget, terrain);
+  }, [losShooter, losTarget, terrain]);
 
   const chargeTokens = useMemo(
     () =>

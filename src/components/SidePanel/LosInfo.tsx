@@ -23,8 +23,14 @@ export const LosInfo = () => {
   const setShowLosRays = useCanvasStore((s) => s.setShowLosRays);
   const clearLos = useCanvasStore((s) => s.clearLos);
 
-  const shooter = tokens.find((t) => t.id === losFrom);
-  const target = tokens.find((t) => t.id === losTo);
+  const shooter = useMemo(
+    () => (losFrom ? tokens.find((t) => t.id === losFrom) : undefined),
+    [losFrom, tokens],
+  );
+  const target = useMemo(
+    () => (losTo ? tokens.find((t) => t.id === losTo) : undefined),
+    [losTo, tokens],
+  );
 
   const result = useMemo(() => {
     if (!shooter || !target || shooter.id === target.id) return null;

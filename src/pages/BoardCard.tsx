@@ -4,12 +4,21 @@ import type { SavedBoard } from "@/types/board";
 
 interface Props {
   board: SavedBoard;
+  selected?: boolean;
+  onToggleSelected?: () => void;
   onOpen: () => void;
   onDelete: () => void;
   onRename: (newName: string) => void;
 }
 
-export const BoardCard = ({ board, onOpen, onDelete, onRename }: Props) => {
+export const BoardCard = ({
+  board,
+  selected,
+  onToggleSelected,
+  onOpen,
+  onDelete,
+  onRename,
+}: Props) => {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(board.name);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -43,10 +52,25 @@ export const BoardCard = ({ board, onOpen, onDelete, onRename }: Props) => {
 
   return (
     <li
-      className="rounded-lg border border-slate-800 bg-slate-900/60 p-3"
+      className={[
+        "relative rounded-lg border bg-slate-900/60 p-3",
+        selected ? "border-amber-500" : "border-slate-800",
+      ].join(" ")}
       data-testid="board-card"
       data-board-name={board.name}
+      data-selected={selected ? "true" : "false"}
     >
+      {onToggleSelected ? (
+        <label className="absolute right-2 top-2 z-10 flex items-center gap-1 rounded bg-slate-900/80 px-1.5 py-0.5 text-[10px] text-slate-300">
+          <input
+            type="checkbox"
+            checked={!!selected}
+            onChange={onToggleSelected}
+            aria-label={`Select ${board.name}`}
+            className="accent-amber-500"
+          />
+        </label>
+      ) : null}
       {board.thumbnail ? (
         <img
           src={board.thumbnail}

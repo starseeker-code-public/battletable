@@ -37,6 +37,24 @@ export const listBoards = async (): Promise<SavedBoard[]> => {
   return all;
 };
 
+/** Saved-board projection that excludes the (potentially-large) background image. */
+export type SavedBoardLite = Omit<SavedBoard, "background">;
+
+/**
+ * Lightweight listing used by the Saved-boards page and the Load dialog. Drops
+ * the `background` data URL (which can be ~1 MB per board) so we don't haul
+ * megabytes of image data into memory just to render a thumbnail grid. The
+ * full record is fetched via `getBoard()` only when the user opens a board.
+ */
+export const listBoardsLite = async (): Promise<SavedBoardLite[]> => {
+  const all = await listBoards();
+  return all.map(({ background: _bg, ...rest }) => rest);
+};
+
+export const getBoard = async (id: string): Promise<SavedBoard | undefined> => {
+  return getDb().boards.get(id);
+};
+
 export const putBoard = async (board: SavedBoard): Promise<void> => {
   await getDb().boards.put(board);
 };
