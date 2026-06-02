@@ -4,6 +4,7 @@ import { RouterProvider } from "react-router-dom";
 import { router } from "./routes";
 import { registerServiceWorker } from "./pwa";
 import { initSavedBoardsStore } from "./store/savedBoardsStore";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import "./index.css";
 
 const rootEl = document.getElementById("root");
@@ -13,7 +14,9 @@ if (!rootEl) {
 
 createRoot(rootEl).render(
   <React.StrictMode>
-    <RouterProvider router={router} />
+    <ErrorBoundary>
+      <RouterProvider router={router} />
+    </ErrorBoundary>
   </React.StrictMode>,
 );
 

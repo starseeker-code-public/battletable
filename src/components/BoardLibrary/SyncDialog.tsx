@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import { useSyncStore } from "@/store/syncStore";
 import { connect, disconnect } from "@/lib/syncClient";
+import { Dialog } from "@/components/Dialog";
 
 interface Props {
   open: boolean;
@@ -31,36 +32,20 @@ export const SyncDialog = ({ open, onClose }: Props) => {
     void connect(url, name);
   }, [name, url, setDisplayName]);
 
-  if (!open) return null;
-
   const badge = STATUS_BADGE[status];
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70"
-      onClick={onClose}
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title="Multiplayer"
+      widthClassName="w-[520px]"
+      headerEnd={
+        <span className={`rounded px-2 py-0.5 text-[11px] font-semibold ${badge.tone}`}>
+          {badge.label}
+        </span>
+      }
     >
-      <div
-        className="flex max-h-[85vh] w-[520px] flex-col overflow-hidden rounded-lg border border-slate-700 bg-slate-900 shadow-xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between border-b border-slate-800 px-4 py-2">
-          <h2 className="text-sm font-semibold text-slate-100">Multiplayer</h2>
-          <span className={`rounded px-2 py-0.5 text-[11px] font-semibold ${badge.tone}`}>
-            {badge.label}
-          </span>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="ml-2 text-slate-400 hover:text-slate-200"
-          >
-            ✕
-          </button>
-        </div>
-
         <div className="space-y-3 overflow-y-auto px-4 py-3 text-sm">
           <p className="text-xs text-slate-400">
             Connect to a BattleTable relay to plan deployment with a remote opponent. The
@@ -157,7 +142,6 @@ node tools/sync-server.js`}</pre>
             </p>
           </details>
         </div>
-      </div>
-    </div>
+    </Dialog>
   );
 };

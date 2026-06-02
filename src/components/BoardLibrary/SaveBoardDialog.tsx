@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Dialog } from "@/components/Dialog";
 
 interface Props {
   open: boolean;
@@ -14,25 +15,13 @@ export const SaveBoardDialog = ({ open, defaultName, onConfirm, onClose }: Props
     if (open) setName(defaultName);
   }, [open, defaultName]);
 
-  if (!open) return null;
-
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70"
-      onClick={onClose}
-    >
-      <div
-        className="w-80 rounded-lg border border-slate-700 bg-slate-900 p-4 shadow-xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <h2 className="text-sm font-semibold text-slate-100">Save board</h2>
-        <p className="mt-1 text-xs text-slate-400">
-          Boards are kept in this browser's local storage.
+    <Dialog open={open} onClose={onClose} title="Save board" widthClassName="w-80">
+      <div className="px-4 py-3">
+        <p className="text-xs text-slate-400">
+          Boards are kept in this browser's IndexedDB.
         </p>
         <input
-          autoFocus
           value={name}
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => {
@@ -40,6 +29,7 @@ export const SaveBoardDialog = ({ open, defaultName, onConfirm, onClose }: Props
               onConfirm(name.trim());
             }
           }}
+          aria-label="Board name"
           className="mt-3 w-full rounded-md bg-slate-800 px-2 py-1 text-sm text-slate-100 ring-1 ring-slate-700 focus:ring-amber-400"
         />
         <div className="mt-4 flex justify-end gap-2">
@@ -59,6 +49,6 @@ export const SaveBoardDialog = ({ open, defaultName, onConfirm, onClose }: Props
           </button>
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 };

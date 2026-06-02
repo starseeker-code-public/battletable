@@ -1,5 +1,6 @@
 import { useSavedBoardsStore } from "@/store/savedBoardsStore";
 import { formatDistanceToNow } from "date-fns";
+import { Dialog } from "@/components/Dialog";
 
 interface Props {
   open: boolean;
@@ -12,44 +13,22 @@ export const LoadBoardDialog = ({ open, onLoad, onDelete, onClose }: Props) => {
   const boards = useSavedBoardsStore((s) => s.boards);
   const ready = useSavedBoardsStore((s) => s.ready);
   const error = useSavedBoardsStore((s) => s.error);
-  if (!open) return null;
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70"
-      onClick={onClose}
-    >
-      <div
-        className="max-h-[80vh] w-[480px] overflow-y-auto rounded-lg border border-slate-700 bg-slate-900 p-4 shadow-xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-slate-100">Saved boards</h2>
-          <button
-            type="button"
-            onClick={onClose}
-            className="text-slate-400 hover:text-slate-200"
-            aria-label="Close"
-          >
-            ✕
-          </button>
-        </div>
+    <Dialog open={open} onClose={onClose} title="Saved boards" widthClassName="w-[480px]">
+      <div className="overflow-y-auto px-4 py-3">
         {error ? (
-          <p className="mt-4 rounded-md bg-red-900/40 p-3 text-xs text-red-200">
-            {error}
-          </p>
+          <p className="rounded-md bg-red-900/40 p-3 text-xs text-red-200">{error}</p>
         ) : !ready ? (
-          <p className="mt-4 rounded-md bg-slate-800/60 p-3 text-xs text-slate-400">
+          <p className="rounded-md bg-slate-800/60 p-3 text-xs text-slate-400">
             Loading saved boards…
           </p>
         ) : boards.length === 0 ? (
-          <p className="mt-4 rounded-md bg-slate-800/60 p-3 text-xs text-slate-400">
+          <p className="rounded-md bg-slate-800/60 p-3 text-xs text-slate-400">
             No boards saved yet. Build a layout and hit Save in the toolbar.
           </p>
         ) : (
-          <ul className="mt-3 space-y-2">
+          <ul className="space-y-2">
             {boards.map((b) => (
               <li
                 key={b.id}
@@ -97,6 +76,6 @@ export const LoadBoardDialog = ({ open, onLoad, onDelete, onClose }: Props) => {
           </ul>
         )}
       </div>
-    </div>
+    </Dialog>
   );
 };

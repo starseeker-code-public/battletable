@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useCanvasStore } from "@/store/canvasStore";
 import { createBackground, backgroundExtentIn } from "@/lib/background";
+import { Dialog } from "@/components/Dialog";
 
 interface Props {
   open: boolean;
@@ -65,33 +66,15 @@ export const BackgroundImageDialog = ({ open, onClose }: Props) => {
     [setBackground, boardConfig.widthIn],
   );
 
-  if (!open) return null;
-
   const extent = background ? backgroundExtentIn(background) : null;
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70"
-      onClick={onClose}
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title="Photo overlay"
+      widthClassName="w-[520px]"
     >
-      <div
-        className="flex max-h-[85vh] w-[520px] flex-col overflow-hidden rounded-lg border border-slate-700 bg-slate-900 shadow-xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between border-b border-slate-800 px-4 py-2">
-          <h2 className="text-sm font-semibold text-slate-100">Photo overlay</h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="text-slate-400 hover:text-slate-200"
-          >
-            ✕
-          </button>
-        </div>
-
         <div className="space-y-3 overflow-y-auto px-4 py-3 text-sm">
           <p className="text-xs text-slate-400">
             Drop a photo of your physical board (or a GW battlefield mat) under the digital
@@ -227,7 +210,6 @@ export const BackgroundImageDialog = ({ open, onClose }: Props) => {
             </p>
           )}
         </div>
-      </div>
-    </div>
+    </Dialog>
   );
 };

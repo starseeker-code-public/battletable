@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useSavedBoardsStore } from "@/store/savedBoardsStore";
+import { Dialog } from "@/components/Dialog";
 
 interface Props {
   open: boolean;
@@ -11,8 +12,6 @@ export const ImportBoardDialog = ({ open, onClose, onImported }: Props) => {
   const importFromJson = useSavedBoardsStore((s) => s.importFromJson);
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
-
-  if (!open) return null;
 
   const handleFile = async (file: File) => {
     const raw = await file.text();
@@ -31,33 +30,26 @@ export const ImportBoardDialog = ({ open, onClose, onImported }: Props) => {
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70"
-      onClick={onClose}
-    >
-      <div
-        className="w-[520px] rounded-lg border border-slate-700 bg-slate-900 p-4 shadow-xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <h2 className="text-sm font-semibold text-slate-100">Import board</h2>
-        <p className="mt-1 text-xs text-slate-400">
+    <Dialog open={open} onClose={onClose} title="Import board" widthClassName="w-[520px]">
+      <div className="px-4 py-3">
+        <p className="text-xs text-slate-400">
           Paste a previously exported board, or pick a <code>.btb.json</code> file.
         </p>
         <input
           type="file"
           accept="application/json,.json,.btb.json"
+          aria-label="Board JSON file"
           className="mt-2 text-xs text-slate-300"
           onChange={(e) => {
             const file = e.target.files?.[0];
-            if (file) handleFile(file);
+            if (file) void handleFile(file);
           }}
         />
         <textarea
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder='{"name":"...","config":{...},"tokens":[...],"terrain":[...]}'
+          aria-label="Board JSON"
           className="mt-2 h-40 w-full resize-none rounded-md bg-slate-800 p-2 font-mono text-xs text-slate-100 ring-1 ring-slate-700"
         />
         {error ? <div className="mt-2 text-xs text-red-300">{error}</div> : null}
@@ -79,6 +71,6 @@ export const ImportBoardDialog = ({ open, onClose, onImported }: Props) => {
           </button>
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 };

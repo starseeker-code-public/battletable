@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { useCanvasStore } from "@/store/canvasStore";
+import { Dialog } from "@/components/Dialog";
 import {
   DEFAULT_GENERATOR_PARAMS,
   generateBattlefield,
@@ -91,59 +92,41 @@ export const GeneratorDialog = ({ open, onClose }: Props) => {
     [boardConfig.id, boardConfig.size, replaceTerrain, setBoardSize],
   );
 
-  if (!open) return null;
-
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70"
-      onClick={onClose}
-    >
-      <div
-        className="max-h-[85vh] w-[640px] overflow-hidden rounded-lg border border-slate-700 bg-slate-900 shadow-xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between border-b border-slate-800 px-4 py-2">
-          <h2 className="text-sm font-semibold text-slate-100">Battlefield generator</h2>
-          <div className="flex items-center gap-2">
-            <div className="flex rounded-md bg-slate-800">
-              <button
-                type="button"
-                onClick={() => setTab("generator")}
-                className={[
-                  "rounded-md px-3 py-1 text-xs",
-                  tab === "generator"
-                    ? "bg-amber-500 text-slate-950"
-                    : "text-slate-300 hover:text-slate-100",
-                ].join(" ")}
-              >
-                Generate
-              </button>
-              <button
-                type="button"
-                onClick={() => setTab("presets")}
-                className={[
-                  "rounded-md px-3 py-1 text-xs",
-                  tab === "presets"
-                    ? "bg-amber-500 text-slate-950"
-                    : "text-slate-300 hover:text-slate-100",
-                ].join(" ")}
-              >
-                Tournament presets
-              </button>
-            </div>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close"
-              className="text-slate-400 hover:text-slate-200"
-            >
-              ✕
-            </button>
-          </div>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title="Battlefield generator"
+      widthClassName="w-[640px]"
+      headerEnd={
+        <div className="flex rounded-md bg-slate-800">
+          <button
+            type="button"
+            onClick={() => setTab("generator")}
+            className={[
+              "rounded-md px-3 py-1 text-xs",
+              tab === "generator"
+                ? "bg-amber-500 text-slate-950"
+                : "text-slate-300 hover:text-slate-100",
+            ].join(" ")}
+          >
+            Generate
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("presets")}
+            className={[
+              "rounded-md px-3 py-1 text-xs",
+              tab === "presets"
+                ? "bg-amber-500 text-slate-950"
+                : "text-slate-300 hover:text-slate-100",
+            ].join(" ")}
+          >
+            Tournament presets
+          </button>
         </div>
-
+      }
+    >
         {tab === "generator" ? (
           <div className="space-y-3 px-4 py-3 text-sm">
             <p className="text-xs text-slate-400">
@@ -264,7 +247,6 @@ export const GeneratorDialog = ({ open, onClose }: Props) => {
             </ul>
           </div>
         )}
-      </div>
-    </div>
+    </Dialog>
   );
 };

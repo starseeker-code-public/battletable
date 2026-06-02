@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCanvasStore } from "@/store/canvasStore";
 import { useSettingsStore } from "@/store/settingsStore";
+import { Dialog } from "@/components/Dialog";
 import {
   createMockRosterClient,
   createRosterClient,
@@ -97,31 +98,13 @@ export const RosterImportDialog = ({ open, onClose }: Props) => {
     [clientResult, boardConfig, side, appendTokens, onClose],
   );
 
-  if (!open) return null;
-
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70"
-      onClick={onClose}
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title="Import from Roster"
+      widthClassName="w-[520px]"
     >
-      <div
-        className="max-h-[80vh] w-[520px] overflow-hidden rounded-lg border border-slate-700 bg-slate-900 shadow-xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between border-b border-slate-800 px-4 py-2">
-          <h2 className="text-sm font-semibold text-slate-100">Import from Roster</h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="text-slate-400 hover:text-slate-200"
-          >
-            ✕
-          </button>
-        </div>
-
         <div className="space-y-3 px-4 py-3 text-sm">
           <p className="text-xs text-slate-400">
             {useMock || host.trim() === ""
@@ -198,7 +181,6 @@ export const RosterImportDialog = ({ open, onClose }: Props) => {
             </ul>
           )}
         </div>
-      </div>
-    </div>
+    </Dialog>
   );
 };
