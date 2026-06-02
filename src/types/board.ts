@@ -130,7 +130,7 @@ export interface SavedBoard {
   updatedAt: number;
 }
 
-export type TerrainShapeKind = "rectangle" | "circle" | "polygon";
+export type TerrainShapeKind = "rectangle" | "circle" | "polygon" | "preset";
 
 export interface PendingTerrainDraft {
   shape: TerrainShapeKind;
@@ -138,6 +138,7 @@ export interface PendingTerrainDraft {
   heightTier: 1 | 2 | 3 | 4;
   blocksLos: boolean;
   providesCover: boolean;
+  presetId?: string;
 }
 
 export interface PendingTokenDraft {

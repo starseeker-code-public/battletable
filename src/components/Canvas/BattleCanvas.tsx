@@ -15,6 +15,7 @@ import { ChargeRange } from "./ChargeRange";
 import { circleToPolygon, rectToPolygon, vDistance } from "@/lib/geometry";
 import { clampToBoard, snapPoint } from "@/lib/snap";
 import { computeLos } from "@/lib/los";
+import { TERRAIN_PRESET_INDEX } from "@/data/terrainPresets";
 
 export interface BattleCanvasHandle {
   getStage: () => Konva.Stage | null;
@@ -130,6 +131,21 @@ export const BattleCanvas = forwardRef<BattleCanvasHandle>((_props, ref) => {
           heightTier: terrainDraft.heightTier,
           blocksLos: terrainDraft.blocksLos,
           providesCover: terrainDraft.providesCover,
+        });
+      } else if (terrainDraft.shape === "preset") {
+        const preset = terrainDraft.presetId
+          ? TERRAIN_PRESET_INDEX[terrainDraft.presetId]
+          : undefined;
+        if (!preset) return;
+        addTerrain({
+          kind: preset.kind,
+          polygon: preset.polygon.map((q) => ({ ...q })),
+          position: p,
+          rotation: 0,
+          heightTier: preset.heightTier,
+          blocksLos: preset.blocksLos,
+          providesCover: preset.providesCover,
+          label: preset.name,
         });
       } else {
         setPolyDraft((cur) => [...(cur ?? []), p]);

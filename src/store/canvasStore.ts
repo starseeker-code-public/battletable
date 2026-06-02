@@ -113,6 +113,8 @@ export interface CanvasStore {
   addTerrain: (terrain: Omit<Terrain, "id" | "boardId">) => Terrain;
   updateTerrain: (id: string, patch: Partial<Terrain>) => void;
   deleteTerrain: (ids: string[]) => void;
+  replaceTerrain: (terrain: Terrain[]) => void;
+  appendTerrain: (terrain: Terrain[]) => void;
 
   selectTokens: (ids: string[]) => void;
   selectTerrain: (ids: string[]) => void;
@@ -331,6 +333,28 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
       terrain: s.terrain.filter((t) => !set0.has(t.id)),
       selectedTerrainIds: s.selectedTerrainIds.filter((x) => !set0.has(x)),
     }));
+    get().pushHistory();
+  },
+
+  replaceTerrain: (terrain) => {
+    const state = get();
+    const rebound = terrain.map((t) => ({
+      ...t,
+      boardId: state.boardConfig.id,
+      polygon: t.polygon.map((p) => ({ ...p })),
+    }));
+    set({ terrain: rebound, selectedTerrainIds: [] });
+    get().pushHistory();
+  },
+
+  appendTerrain: (terrain) => {
+    const state = get();
+    const rebound = terrain.map((t) => ({
+      ...t,
+      boardId: state.boardConfig.id,
+      polygon: t.polygon.map((p) => ({ ...p })),
+    }));
+    set({ terrain: [...state.terrain, ...rebound] });
     get().pushHistory();
   },
 
