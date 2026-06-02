@@ -4,6 +4,7 @@ import { PlaceTerrainForm } from "./PlaceTerrainForm";
 import { TokenInspector } from "./TokenInspector";
 import { TerrainInspector } from "./TerrainInspector";
 import { MeasureInfo } from "./MeasureInfo";
+import { LosInfo } from "./LosInfo";
 
 export const SidePanel = () => {
   const tool = useCanvasStore((s) => s.tool);
@@ -15,6 +16,7 @@ export const SidePanel = () => {
       {tool === "place-token" && <PlaceTokenForm />}
       {tool === "place-terrain" && <PlaceTerrainForm />}
       {tool === "measure" && <MeasureInfo />}
+      {tool === "los" && <LosInfo />}
 
       {hasTokenSelection && <TokenInspector />}
       {hasTerrainSelection && <TerrainInspector />}

@@ -10,8 +10,11 @@ import { Ruler } from "./Ruler";
 import { TokenShape } from "./TokenShape";
 import { TerrainShape } from "./TerrainShape";
 import { MeasureLine } from "./MeasureLine";
+import { LosRays } from "./LosRays";
+import { ChargeRange } from "./ChargeRange";
 import { circleToPolygon, rectToPolygon, vDistance } from "@/lib/geometry";
 import { clampToBoard, snapPoint } from "@/lib/snap";
+import { computeLos } from "@/lib/los";
 
 export interface BattleCanvasHandle {
   getStage: () => Konva.Stage | null;
@@ -42,6 +45,10 @@ export const BattleCanvas = forwardRef<BattleCanvasHandle>((_props, ref) => {
   const pan = useCanvasStore((s) => s.pan);
   const snapToGrid = useCanvasStore((s) => s.snapToGrid);
   const showGrid = useCanvasStore((s) => s.showGrid);
+  const losFrom = useCanvasStore((s) => s.losFrom);
+  const losTo = useCanvasStore((s) => s.losTo);
+  const showLosRays = useCanvasStore((s) => s.showLosRays);
+  const showChargeRange = useCanvasStore((s) => s.showChargeRange);
 
   const placeToken = useCanvasStore((s) => s.placeToken);
   const addTerrain = useCanvasStore((s) => s.addTerrain);
@@ -240,6 +247,22 @@ export const BattleCanvas = forwardRef<BattleCanvasHandle>((_props, ref) => {
     [setZoom, zoom],
   );
 
+  const losResult = useMemo(() => {
+    if (!losFrom || !losTo || losFrom === losTo) return null;
+    const shooter = tokens.find((t) => t.id === losFrom);
+    const target = tokens.find((t) => t.id === losTo);
+    if (!shooter || !target) return null;
+    return computeLos(shooter, target, terrain);
+  }, [losFrom, losTo, tokens, terrain]);
+
+  const chargeTokens = useMemo(
+    () =>
+      showChargeRange
+        ? tokens.filter((t) => selectedTokenIds.includes(t.id))
+        : [],
+    [showChargeRange, tokens, selectedTokenIds],
+  );
+
   const cursor = tool === "pan" ? "grab" : tool === "select" ? "default" : "crosshair";
 
   return (
@@ -293,13 +316,26 @@ export const BattleCanvas = forwardRef<BattleCanvasHandle>((_props, ref) => {
           ))}
         </Layer>
 
+        <Layer x={offsetX} y={offsetY} listening={false}>
+          {chargeTokens.map((t) => (
+            <ChargeRange key={t.id} token={t} pxPerInch={pxPerInch} />
+          ))}
+          {losResult && showLosRays ? (
+            <LosRays result={losResult} pxPerInch={pxPerInch} />
+          ) : null}
+        </Layer>
+
         <Layer x={offsetX} y={offsetY}>
           {tokens.map((t) => (
             <TokenShape
               key={t.id}
               token={t}
               pxPerInch={pxPerInch}
-              selected={selectedTokenIds.includes(t.id)}
+              selected={
+                selectedTokenIds.includes(t.id) ||
+                losFrom === t.id ||
+                losTo === t.id
+              }
             />
           ))}
         </Layer>

@@ -7,6 +7,7 @@ const TOOLS: Array<{ value: CanvasTool; label: string; hint: string }> = [
   { value: "place-token", label: "Tok", hint: "Place token (T)" },
   { value: "place-terrain", label: "Ter", hint: "Place terrain (R)" },
   { value: "measure", label: "Mea", hint: "Measure distance (M)" },
+  { value: "los", label: "LOS", hint: "Line of sight (L)" },
   { value: "pan", label: "Pan", hint: "Pan board (H)" },
 ];
 
@@ -23,9 +24,17 @@ interface Props {
   onNew: () => void;
   onExport: () => void;
   onImport: () => void;
+  onExportPng: () => void;
 }
 
-export const Toolbar = ({ onSave, onLoad, onNew, onExport, onImport }: Props) => {
+export const Toolbar = ({
+  onSave,
+  onLoad,
+  onNew,
+  onExport,
+  onImport,
+  onExportPng,
+}: Props) => {
   const tool = useCanvasStore((s) => s.tool);
   const setTool = useCanvasStore((s) => s.setTool);
   const zoom = useCanvasStore((s) => s.zoom);
@@ -174,6 +183,13 @@ export const Toolbar = ({ onSave, onLoad, onNew, onExport, onImport }: Props) =>
           className="rounded-md bg-slate-800 px-2 py-1 text-xs hover:bg-slate-700"
         >
           Import
+        </button>
+        <button
+          type="button"
+          onClick={onExportPng}
+          className="rounded-md bg-slate-800 px-2 py-1 text-xs hover:bg-slate-700"
+        >
+          PNG
         </button>
       </div>
     </div>

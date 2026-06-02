@@ -23,6 +23,9 @@ export const SettingsPage = () => {
             <kbd className="rounded bg-slate-800 px-1">M</kbd> Measure
           </li>
           <li>
+            <kbd className="rounded bg-slate-800 px-1">L</kbd> Line of sight
+          </li>
+          <li>
             <kbd className="rounded bg-slate-800 px-1">H</kbd> Pan
           </li>
           <li>

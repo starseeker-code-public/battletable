@@ -28,15 +28,20 @@ export const TokenShape = ({ token, pxPerInch, selected }: Props) => {
   const startMovement = useCanvasStore((s) => s.startMovement);
   const updateMovement = useCanvasStore((s) => s.updateMovement);
   const cancelMovement = useCanvasStore((s) => s.cancelMovement);
+  const pickLosTarget = useCanvasStore((s) => s.pickLosTarget);
 
   const handleClick = useCallback(
     (e: KonvaEventObject<MouseEvent | Event>) => {
       e.cancelBubble = true;
-      if (tool === "select" || tool === "los") {
+      if (tool === "los") {
+        pickLosTarget(token.id);
+        return;
+      }
+      if (tool === "select") {
         selectTokens([token.id]);
       }
     },
-    [tool, selectTokens, token.id],
+    [tool, selectTokens, pickLosTarget, token.id],
   );
 
   const handleDragStart = useCallback(() => {

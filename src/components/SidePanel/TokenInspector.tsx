@@ -7,6 +7,8 @@ export const TokenInspector = () => {
   const updateToken = useCanvasStore((s) => s.updateToken);
   const deleteTokens = useCanvasStore((s) => s.deleteTokens);
   const duplicateToken = useCanvasStore((s) => s.duplicateToken);
+  const showChargeRange = useCanvasStore((s) => s.showChargeRange);
+  const setShowChargeRange = useCanvasStore((s) => s.setShowChargeRange);
 
   if (ids.length === 0) return null;
   const token = tokens.find((t) => t.id === ids[0]);
@@ -36,6 +38,16 @@ export const TokenInspector = () => {
           onChange={(e) => updateToken(token.id, { label: e.target.value || undefined })}
           className="mt-1 w-full rounded-md bg-slate-800 px-2 py-1 text-sm ring-1 ring-slate-700"
         />
+      </label>
+
+      <label className="flex items-center gap-2 text-xs">
+        <input
+          type="checkbox"
+          checked={showChargeRange}
+          onChange={(e) => setShowChargeRange(e.target.checked)}
+          className="accent-amber-500"
+        />
+        Show charge range (6"/12")
       </label>
 
       <div className="flex gap-2">

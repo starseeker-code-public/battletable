@@ -82,6 +82,19 @@ export const BoardPage = () => {
     resetBoard(boardConfig.size, "Untitled board");
   }, [tokens.length, terrain.length, resetBoard, boardConfig.size]);
 
+  const handleExportPng = useCallback(() => {
+    const stage = canvasRef.current?.getStage();
+    if (!stage) return;
+    const dataUrl = stage.toDataURL({ pixelRatio: 2, mimeType: "image/png" });
+    const a = document.createElement("a");
+    const safeName = boardConfig.name.replace(/[^a-z0-9-_]+/gi, "-").toLowerCase() || "board";
+    a.href = dataUrl;
+    a.download = `${safeName}-${Date.now()}.png`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  }, [boardConfig.name]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -101,6 +114,7 @@ export const BoardPage = () => {
       else if (e.key === "t" || e.key === "T") setTool("place-token");
       else if (e.key === "r" || e.key === "R") setTool("place-terrain");
       else if (e.key === "m" || e.key === "M") setTool("measure");
+      else if (e.key === "l" || e.key === "L") setTool("los");
       else if (e.key === "h" || e.key === "H") setTool("pan");
     };
     window.addEventListener("keydown", onKey);
@@ -115,6 +129,7 @@ export const BoardPage = () => {
         onNew={handleNew}
         onExport={handleExport}
         onImport={() => setImportOpen(true)}
+        onExportPng={handleExportPng}
       />
       <div className="flex min-h-0 flex-1">
         <div className="flex min-h-0 flex-1 bg-slate-950">

@@ -74,6 +74,11 @@ export interface CanvasStore {
   movementPath: Vec2[] | null;
   movementTokenId: string | null;
 
+  losFrom: string | null;
+  losTo: string | null;
+  showLosRays: boolean;
+  showChargeRange: boolean;
+
   zoom: number;
   pan: Vec2;
   snapToGrid: boolean;
@@ -87,6 +92,11 @@ export interface CanvasStore {
   setPan: (p: Vec2) => void;
   setShowGrid: (v: boolean) => void;
   setSnapToGrid: (v: boolean) => void;
+  setShowLosRays: (v: boolean) => void;
+  setShowChargeRange: (v: boolean) => void;
+
+  pickLosTarget: (tokenId: string) => void;
+  clearLos: () => void;
 
   setBoardSize: (size: BoardSize) => void;
   setBoardName: (name: string) => void;
@@ -153,6 +163,11 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
   movementPath: null,
   movementTokenId: null,
 
+  losFrom: null,
+  losTo: null,
+  showLosRays: true,
+  showChargeRange: false,
+
   zoom: 1,
   pan: { x: 0, y: 0 },
   snapToGrid: false,
@@ -162,17 +177,29 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
   historyIndex: 0,
 
   setTool: (tool) =>
-    set({
+    set((s) => ({
       tool,
       measureStart: undefined,
       measureEnd: undefined,
       movementPath: null,
       movementTokenId: null,
-    }),
+      losFrom: tool === "los" ? s.losFrom : null,
+      losTo: tool === "los" ? s.losTo : null,
+    })),
   setZoom: (zoom) => set({ zoom: Math.min(4, Math.max(0.25, zoom)) }),
   setPan: (pan) => set({ pan }),
   setShowGrid: (showGrid) => set({ showGrid }),
   setSnapToGrid: (snapToGrid) => set({ snapToGrid }),
+  setShowLosRays: (showLosRays) => set({ showLosRays }),
+  setShowChargeRange: (showChargeRange) => set({ showChargeRange }),
+
+  pickLosTarget: (tokenId) =>
+    set((s) => {
+      if (!s.losFrom) return { losFrom: tokenId, losTo: null };
+      if (s.losFrom === tokenId) return { losFrom: null, losTo: null };
+      return { losTo: tokenId };
+    }),
+  clearLos: () => set({ losFrom: null, losTo: null }),
 
   setBoardSize: (size) => {
     const dim = BOARD_SIZE_DIMENSIONS[size];
@@ -255,6 +282,8 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
     set((s) => ({
       tokens: s.tokens.filter((t) => !set0.has(t.id)),
       selectedTokenIds: s.selectedTokenIds.filter((x) => !set0.has(x)),
+      losFrom: s.losFrom && set0.has(s.losFrom) ? null : s.losFrom,
+      losTo: s.losTo && set0.has(s.losTo) ? null : s.losTo,
     }));
     get().pushHistory();
   },
@@ -386,6 +415,8 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
       measureEnd: undefined,
       movementPath: null,
       movementTokenId: null,
+      losFrom: null,
+      losTo: null,
       history: [snapshotOf([], [])],
       historyIndex: 0,
     });
@@ -403,6 +434,8 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
       selectedTokenIds: [],
       selectedTerrainIds: [],
       tool: "select",
+      losFrom: null,
+      losTo: null,
       history: [snapshotOf(tokens, terrain)],
       historyIndex: 0,
     });
