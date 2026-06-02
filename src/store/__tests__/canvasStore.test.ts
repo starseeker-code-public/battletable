@@ -86,6 +86,46 @@ describe("canvasStore", () => {
     expect(useCanvasStore.getState().boardConfig.rulesEdition).toBe("11ed");
   });
 
+  describe("currentBoardSourceId", () => {
+    const legacyConfig = {
+      id: "cfg",
+      name: "x",
+      size: "60x44",
+      widthIn: 60,
+      heightIn: 44,
+      pxPerInch: 14,
+      gridInches: 6,
+      rulesEdition: "10ed",
+      createdAt: 0,
+      updatedAt: 0,
+    } as unknown as BoardConfig;
+
+    it("starts null and is set by loadBoard with a sourceId", () => {
+      expect(useCanvasStore.getState().currentBoardSourceId).toBeNull();
+      useCanvasStore.getState().loadBoard(legacyConfig, [], [], null, "saved-board-1");
+      expect(useCanvasStore.getState().currentBoardSourceId).toBe("saved-board-1");
+    });
+
+    it("loadBoard without a sourceId clears the field", () => {
+      useCanvasStore.setState({ currentBoardSourceId: "previous" });
+      useCanvasStore.getState().loadBoard(legacyConfig, [], []);
+      expect(useCanvasStore.getState().currentBoardSourceId).toBeNull();
+    });
+
+    it("resetBoard clears the source id", () => {
+      useCanvasStore.setState({ currentBoardSourceId: "previous" });
+      useCanvasStore.getState().resetBoard();
+      expect(useCanvasStore.getState().currentBoardSourceId).toBeNull();
+    });
+
+    it("setCurrentBoardSourceId updates it directly", () => {
+      useCanvasStore.getState().setCurrentBoardSourceId("freshly-saved");
+      expect(useCanvasStore.getState().currentBoardSourceId).toBe("freshly-saved");
+      useCanvasStore.getState().setCurrentBoardSourceId(null);
+      expect(useCanvasStore.getState().currentBoardSourceId).toBeNull();
+    });
+  });
+
   it("loadBoard migrates legacy boards (no rulesEdition field) to 10ed", () => {
     // Simulate a board saved before rulesEdition existed by omitting the field.
     const legacyConfig = {

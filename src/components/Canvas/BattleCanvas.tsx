@@ -17,7 +17,14 @@ import { BackgroundImageLayer } from "./BackgroundImageLayer";
 import { CalibrationMarkers } from "./CalibrationMarkers";
 import { TargetingOverlay } from "./TargetingOverlay";
 import { DeepStrikeZones } from "./DeepStrikeZones";
+import { MarqueeBox } from "./MarqueeBox";
 import { computeTargeting } from "@/lib/targeting";
+import {
+  MARQUEE_DRAG_THRESHOLD_IN,
+  marqueeFromCorners,
+  terrainInMarquee,
+  tokensInMarquee,
+} from "@/lib/marquee";
 import { circleToPolygon, rectToPolygon, vDistance } from "@/lib/geometry";
 import { clampToBoard, snapPoint } from "@/lib/snap";
 import { computeLos } from "@/lib/los";
@@ -81,6 +88,11 @@ export const BattleCanvas = forwardRef<BattleCanvasHandle>((_props, ref) => {
 
   const [cursorIn, setCursorIn] = useState<Vec2 | null>(null);
   const [polyDraft, setPolyDraft] = useState<Vec2[] | null>(null);
+  // Marquee state in board inches. `start` is set on pointer-down in Select
+  // mode over empty space; `current` populates once the pointer crosses the
+  // threshold, at which point the box renders.
+  const marqueeStartRef = useRef<Vec2 | null>(null);
+  const [marqueeBox, setMarqueeBox] = useState<{ start: Vec2; current: Vec2 } | null>(null);
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -292,7 +304,10 @@ export const BattleCanvas = forwardRef<BattleCanvasHandle>((_props, ref) => {
       }
 
       if (tool === "select" && clickedEmpty) {
-        clearSelection();
+        // Record the down position; we either treat this as a click (clear
+        // selection) or as the start of a marquee drag, depending on whether
+        // the pointer moves past the threshold before release.
+        marqueeStartRef.current = p;
       } else if (tool === "place-token" && clickedEmpty) {
         let pos = p;
         if (snapToGrid) pos = snapPoint(p, boardConfig.gridInches / 2);
@@ -320,7 +335,6 @@ export const BattleCanvas = forwardRef<BattleCanvasHandle>((_props, ref) => {
     [
       pointerInches,
       tool,
-      clearSelection,
       snapToGrid,
       tokenDraft.baseSize,
       boardConfig.gridInches,
@@ -342,15 +356,68 @@ export const BattleCanvas = forwardRef<BattleCanvasHandle>((_props, ref) => {
     if (!p) return;
     setCursorIn(p);
     if (tool === "measure" && measureStart) updateMeasure(p);
+    if (tool === "select" && marqueeStartRef.current) {
+      const start = marqueeStartRef.current;
+      const dx = p.x - start.x;
+      const dy = p.y - start.y;
+      if (Math.hypot(dx, dy) >= MARQUEE_DRAG_THRESHOLD_IN) {
+        setMarqueeBox({ start, current: p });
+      }
+    }
   }, [pointerInches, tool, measureStart, updateMeasure]);
+
+  const selectTokensAction = useCanvasStore((s) => s.selectTokens);
+  const selectTerrainAction = useCanvasStore((s) => s.selectTerrain);
 
   const onPointerUp = useCallback(() => {
     if (tool === "measure" && measureStart) endMeasure();
-  }, [tool, measureStart, endMeasure]);
+    if (tool === "select" && marqueeStartRef.current) {
+      const start = marqueeStartRef.current;
+      marqueeStartRef.current = null;
+      if (marqueeBox) {
+        // Drag-up: commit the marquee selection.
+        const rect = marqueeFromCorners(start, marqueeBox.current);
+        const tokenIds = tokensInMarquee(tokens, rect);
+        const terrainIds = terrainInMarquee(terrain, rect);
+        // Tokens take priority; if any token is inside, select them. Otherwise
+        // fall back to terrain.
+        if (tokenIds.length > 0) {
+          selectTokensAction(tokenIds);
+        } else if (terrainIds.length > 0) {
+          selectTerrainAction(terrainIds);
+        } else {
+          clearSelection();
+        }
+        setMarqueeBox(null);
+      } else {
+        // Click-up without drag: treat as clear-selection (matches the
+        // pre-marquee behaviour).
+        clearSelection();
+      }
+    }
+  }, [
+    tool,
+    measureStart,
+    endMeasure,
+    marqueeBox,
+    tokens,
+    terrain,
+    selectTokensAction,
+    selectTerrainAction,
+    clearSelection,
+  ]);
 
   useEffect(() => {
     if (tool !== "place-terrain" || terrainDraft.shape !== "polygon") setPolyDraft(null);
   }, [tool, terrainDraft.shape]);
+
+  useEffect(() => {
+    // Abort any in-flight marquee on tool change.
+    if (tool !== "select") {
+      marqueeStartRef.current = null;
+      setMarqueeBox(null);
+    }
+  }, [tool]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -543,6 +610,15 @@ export const BattleCanvas = forwardRef<BattleCanvasHandle>((_props, ref) => {
         {calibrationPoints != null ? (
           <Layer x={offsetX} y={offsetY} listening={false}>
             <CalibrationMarkers points={calibrationPoints} pxPerInch={pxPerInch} />
+          </Layer>
+        ) : null}
+
+        {marqueeBox ? (
+          <Layer x={offsetX} y={offsetY} listening={false}>
+            <MarqueeBox
+              rect={marqueeFromCorners(marqueeBox.start, marqueeBox.current)}
+              pxPerInch={pxPerInch}
+            />
           </Layer>
         ) : null}
       </Stage>

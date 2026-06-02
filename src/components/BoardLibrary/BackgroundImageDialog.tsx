@@ -2,32 +2,17 @@ import { useCallback, useEffect, useState } from "react";
 import { useCanvasStore } from "@/store/canvasStore";
 import { createBackground, backgroundExtentIn } from "@/lib/background";
 import { Dialog } from "@/components/Dialog";
+import { compressImage } from "@/lib/imageCompress";
 
 interface Props {
   open: boolean;
   onClose: () => void;
 }
 
-const MAX_BYTES = 3 * 1024 * 1024;
-
-const readImage = (file: File): Promise<{ dataUrl: string; width: number; height: number }> =>
-  new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error("Could not read the file"));
-    reader.onload = () => {
-      const dataUrl = reader.result;
-      if (typeof dataUrl !== "string") {
-        reject(new Error("Unexpected file reader output"));
-        return;
-      }
-      const img = new window.Image();
-      img.onload = () =>
-        resolve({ dataUrl, width: img.naturalWidth, height: img.naturalHeight });
-      img.onerror = () => reject(new Error("Could not decode the image"));
-      img.src = dataUrl;
-    };
-    reader.readAsDataURL(file);
-  });
+// Generous upper bound on the source file. We downscale before persisting so
+// the post-compression payload is always well under the IndexedDB-friendly
+// 2 MB target.
+const MAX_INPUT_BYTES = 12 * 1024 * 1024;
 
 export const BackgroundImageDialog = ({ open, onClose }: Props) => {
   const background = useCanvasStore((s) => s.background);
@@ -49,15 +34,23 @@ export const BackgroundImageDialog = ({ open, onClose }: Props) => {
   const handleFile = useCallback(
     async (file: File) => {
       setError(null);
-      if (file.size > MAX_BYTES) {
+      if (file.size > MAX_INPUT_BYTES) {
         setError(
-          `Image is ${(file.size / 1024 / 1024).toFixed(1)} MB; keep it under 3 MB so it fits in localStorage.`,
+          `Image is ${(file.size / 1024 / 1024).toFixed(1)} MB; keep the original under 12 MB so the browser can decode it.`,
         );
         return;
       }
       try {
-        const { dataUrl, width, height } = await readImage(file);
-        const bg = createBackground(dataUrl, width, height, boardConfig.widthIn);
+        const compressed = await compressImage(file, {
+          maxLongEdgeIn: 2048,
+          jpegQuality: 0.85,
+        });
+        const bg = createBackground(
+          compressed.dataUrl,
+          compressed.width,
+          compressed.height,
+          boardConfig.widthIn,
+        );
         setBackground(bg);
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e));
@@ -83,7 +76,9 @@ export const BackgroundImageDialog = ({ open, onClose }: Props) => {
           </p>
 
           <label className="block">
-            <span className="text-xs text-slate-400">Image (PNG / JPEG, &lt; 3 MB)</span>
+            <span className="text-xs text-slate-400">
+              Image (PNG / JPEG, &lt; 12 MB — auto-downscaled to ≤ 2048 px on import)
+            </span>
             <input
               type="file"
               accept="image/png,image/jpeg"

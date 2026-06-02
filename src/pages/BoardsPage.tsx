@@ -63,7 +63,13 @@ export const BoardsPage = () => {
                 <button
                   type="button"
                   onClick={() => {
-                    loadBoardIntoCanvas(b.config, b.tokens, b.terrain, b.background);
+                    loadBoardIntoCanvas(
+                      b.config,
+                      b.tokens,
+                      b.terrain,
+                      b.background,
+                      b.id,
+                    );
                     navigate("/board");
                   }}
                   className="flex-1 rounded-md bg-sky-600 px-2 py-1 text-xs text-white hover:bg-sky-500"

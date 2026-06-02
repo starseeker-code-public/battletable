@@ -65,10 +65,17 @@ export const BoardPage = () => {
   const deleteTokens = useCanvasStore((s) => s.deleteTokens);
   const deleteTerrain = useCanvasStore((s) => s.deleteTerrain);
   const setTool = useCanvasStore((s) => s.setTool);
+  const currentBoardSourceId = useCanvasStore((s) => s.currentBoardSourceId);
+  const setCurrentBoardSourceId = useCanvasStore((s) => s.setCurrentBoardSourceId);
 
   const saveBoard = useSavedBoardsStore((s) => s.save);
+  const updateSavedBoard = useSavedBoardsStore((s) => s.update);
   const removeBoard = useSavedBoardsStore((s) => s.remove);
   const boards = useSavedBoardsStore((s) => s.boards);
+
+  const sourceBoard = currentBoardSourceId
+    ? boards.find((b) => b.id === currentBoardSourceId)
+    : undefined;
 
   const [saveOpen, setSaveOpen] = useState(false);
   const [loadOpen, setLoadOpen] = useState(false);
@@ -81,20 +88,47 @@ export const BoardPage = () => {
   const syncStatus = useSyncStore((s) => s.status);
 
   const handleSave = useCallback(
-    (name: string) => {
+    async (args: { name: string; updateId: string | null }) => {
       const stage = canvasRef.current?.getStage() ?? null;
       const thumb = stageThumbnail(stage, { width: 200, height: 147 }) ?? undefined;
-      void saveBoard(name, boardConfig, tokens, terrain, undefined, thumb, background);
+      if (args.updateId) {
+        await updateSavedBoard(args.updateId, {
+          name: args.name,
+          config: { ...boardConfig, name: args.name },
+          tokens,
+          terrain,
+          thumbnail: thumb,
+        });
+        // Keep the source-id so further saves continue to offer Update.
+      } else {
+        const board = await saveBoard(
+          args.name,
+          boardConfig,
+          tokens,
+          terrain,
+          undefined,
+          thumb,
+          background,
+        );
+        // From now on, "Save" defaults to updating this brand-new entry.
+        setCurrentBoardSourceId(board.id);
+      }
       setSaveOpen(false);
     },
-    [boardConfig, tokens, terrain, background, saveBoard],
+    [boardConfig, tokens, terrain, background, saveBoard, updateSavedBoard, setCurrentBoardSourceId],
   );
 
   const handleLoad = useCallback(
     (id: string) => {
       const board = boards.find((b) => b.id === id);
       if (!board) return;
-      loadBoardIntoCanvas(board.config, board.tokens, board.terrain, board.background);
+      loadBoardIntoCanvas(
+        board.config,
+        board.tokens,
+        board.terrain,
+        board.background,
+        board.id,
+      );
       setLoadOpen(false);
     },
     [boards, loadBoardIntoCanvas],
@@ -214,7 +248,9 @@ export const BoardPage = () => {
           <SaveBoardDialog
             open={saveOpen}
             defaultName={boardConfig.name}
-            onConfirm={handleSave}
+            sourceId={sourceBoard?.id ?? null}
+            sourceName={sourceBoard?.name ?? null}
+            onConfirm={(args) => void handleSave(args)}
             onClose={() => setSaveOpen(false)}
           />
         ) : null}

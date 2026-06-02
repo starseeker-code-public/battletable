@@ -1,32 +1,57 @@
 import { useEffect, useState } from "react";
 import { Dialog } from "@/components/Dialog";
 
+export interface SaveConfirmArgs {
+  name: string;
+  /**
+   * When non-null, the user chose to update the existing saved board with
+   * that id rather than create a new entry.
+   */
+  updateId: string | null;
+}
+
 interface Props {
   open: boolean;
   defaultName: string;
-  onConfirm: (name: string) => void;
+  /** Name of the board currently loaded from disk (shown next to "Update"). */
+  sourceName?: string | null;
+  /** id of the loaded source board; enables the "Update" path. */
+  sourceId?: string | null;
+  onConfirm: (args: SaveConfirmArgs) => void;
   onClose: () => void;
 }
 
-export const SaveBoardDialog = ({ open, defaultName, onConfirm, onClose }: Props) => {
+export const SaveBoardDialog = ({
+  open,
+  defaultName,
+  sourceName,
+  sourceId,
+  onConfirm,
+  onClose,
+}: Props) => {
   const [name, setName] = useState(defaultName);
 
   useEffect(() => {
     if (open) setName(defaultName);
   }, [open, defaultName]);
 
+  const trimmed = name.trim();
+  const canSave = trimmed.length > 0;
+
   return (
-    <Dialog open={open} onClose={onClose} title="Save board" widthClassName="w-80">
+    <Dialog open={open} onClose={onClose} title="Save board" widthClassName="w-96">
       <div className="px-4 py-3">
         <p className="text-xs text-slate-400">
-          Boards are kept in this browser's IndexedDB.
+          {sourceId
+            ? "Update the loaded board in place, or save the current state as a new board."
+            : "Boards are kept in this browser's IndexedDB."}
         </p>
         <input
           value={name}
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && name.trim()) {
-              onConfirm(name.trim());
+            if (e.key === "Enter" && canSave) {
+              onConfirm({ name: trimmed, updateId: null });
             }
           }}
           aria-label="Board name"
@@ -40,12 +65,26 @@ export const SaveBoardDialog = ({ open, defaultName, onConfirm, onClose }: Props
           >
             Cancel
           </button>
+          {sourceId ? (
+            <button
+              type="button"
+              onClick={() => onConfirm({ name: trimmed, updateId: sourceId })}
+              disabled={!canSave}
+              className="rounded-md bg-sky-600 px-3 py-1 text-sm text-white hover:bg-sky-500 disabled:opacity-50"
+              title={
+                sourceName ? `Update "${sourceName}"` : "Update the currently loaded board"
+              }
+            >
+              Update existing
+            </button>
+          ) : null}
           <button
             type="button"
-            onClick={() => name.trim() && onConfirm(name.trim())}
-            className="rounded-md bg-emerald-600 px-3 py-1 text-sm text-white hover:bg-emerald-500"
+            onClick={() => onConfirm({ name: trimmed, updateId: null })}
+            disabled={!canSave}
+            className="rounded-md bg-emerald-600 px-3 py-1 text-sm text-white hover:bg-emerald-500 disabled:opacity-50"
           >
-            Save
+            {sourceId ? "Save as new" : "Save"}
           </button>
         </div>
       </div>

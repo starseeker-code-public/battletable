@@ -94,6 +94,13 @@ export interface CanvasStore {
   activePrimaryId: string | null;
   showObjectiveRanges: boolean;
 
+  /**
+   * If the current canvas was loaded from a saved board, this is its id.
+   * Used by the Save dialog to offer "Update existing" alongside "Save as new".
+   * Cleared on resetBoard / when the user explicitly chooses Save-as-new.
+   */
+  currentBoardSourceId: string | null;
+
   background: BackgroundImage | null;
   /** Two-point calibration in progress (board-inch coords). */
   calibrationPoints: Vec2[] | null;
@@ -174,7 +181,10 @@ export interface CanvasStore {
     tokens: Token[],
     terrain: Terrain[],
     background?: BackgroundImage | null,
+    sourceId?: string | null,
   ) => void;
+
+  setCurrentBoardSourceId: (id: string | null) => void;
 }
 
 const snapshotOf = (tokens: Token[], terrain: Terrain[]): CanvasSnapshot => ({
@@ -213,6 +223,8 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
   activeDeploymentId: null,
   activePrimaryId: null,
   showObjectiveRanges: false,
+
+  currentBoardSourceId: null,
 
   background: null,
   calibrationPoints: null,
@@ -289,6 +301,8 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
   },
 
   setActivePrimary: (id) => set({ activePrimaryId: id }),
+
+  setCurrentBoardSourceId: (currentBoardSourceId) => set({ currentBoardSourceId }),
 
   setBackground: (background) => {
     set({ background, calibrationPoints: null });
@@ -592,6 +606,7 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
       deepStrikeSide: null,
       activeDeploymentId: null,
       activePrimaryId: null,
+      currentBoardSourceId: null,
       background: null,
       calibrationPoints: null,
       history: [snapshotOf([], [])],
@@ -599,7 +614,7 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
     });
   },
 
-  loadBoard: (config, tokens, terrain, background) => {
+  loadBoard: (config, tokens, terrain, background, sourceId) => {
     // Boards saved before the `rulesEdition` field existed default to 10ed.
     const migratedConfig: BoardConfig = {
       ...config,
@@ -623,6 +638,7 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
       deepStrikeSide: null,
       activeDeploymentId: null,
       activePrimaryId: null,
+      currentBoardSourceId: sourceId ?? null,
       background: background ?? null,
       calibrationPoints: null,
       history: [snapshotOf(tokens, terrain)],
