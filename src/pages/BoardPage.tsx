@@ -1,20 +1,54 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { BattleCanvas, type BattleCanvasHandle } from "@/components/Canvas/BattleCanvas";
 import { Toolbar } from "@/components/Toolbar/Toolbar";
 import { SidePanel } from "@/components/SidePanel/SidePanel";
-import { SaveBoardDialog } from "@/components/BoardLibrary/SaveBoardDialog";
-import { LoadBoardDialog } from "@/components/BoardLibrary/LoadBoardDialog";
-import { ImportBoardDialog } from "@/components/BoardLibrary/ImportBoardDialog";
-import { GeneratorDialog } from "@/components/BoardLibrary/GeneratorDialog";
-import { RosterImportDialog } from "@/components/BoardLibrary/RosterImportDialog";
-import { MissionDialog } from "@/components/BoardLibrary/MissionDialog";
-import { BackgroundImageDialog } from "@/components/BoardLibrary/BackgroundImageDialog";
-import { SyncDialog } from "@/components/BoardLibrary/SyncDialog";
 import { useSyncStore } from "@/store/syncStore";
 import { useCanvasStore } from "@/store/canvasStore";
 import { serializeBoard, useSavedBoardsStore } from "@/store/savedBoardsStore";
 import type { SavedBoard } from "@/types/board";
 import { stageThumbnail } from "@/lib/thumbnail";
+
+// Dialogs are all gated by an `open` prop, so the bundle for each one only
+// needs to ship when the user actually opens it. Splitting them keeps the
+// initial board route lean.
+const SaveBoardDialog = lazy(() =>
+  import("@/components/BoardLibrary/SaveBoardDialog").then((m) => ({
+    default: m.SaveBoardDialog,
+  })),
+);
+const LoadBoardDialog = lazy(() =>
+  import("@/components/BoardLibrary/LoadBoardDialog").then((m) => ({
+    default: m.LoadBoardDialog,
+  })),
+);
+const ImportBoardDialog = lazy(() =>
+  import("@/components/BoardLibrary/ImportBoardDialog").then((m) => ({
+    default: m.ImportBoardDialog,
+  })),
+);
+const GeneratorDialog = lazy(() =>
+  import("@/components/BoardLibrary/GeneratorDialog").then((m) => ({
+    default: m.GeneratorDialog,
+  })),
+);
+const RosterImportDialog = lazy(() =>
+  import("@/components/BoardLibrary/RosterImportDialog").then((m) => ({
+    default: m.RosterImportDialog,
+  })),
+);
+const MissionDialog = lazy(() =>
+  import("@/components/BoardLibrary/MissionDialog").then((m) => ({
+    default: m.MissionDialog,
+  })),
+);
+const BackgroundImageDialog = lazy(() =>
+  import("@/components/BoardLibrary/BackgroundImageDialog").then((m) => ({
+    default: m.BackgroundImageDialog,
+  })),
+);
+const SyncDialog = lazy(() =>
+  import("@/components/BoardLibrary/SyncDialog").then((m) => ({ default: m.SyncDialog })),
+);
 
 export const BoardPage = () => {
   const canvasRef = useRef<BattleCanvasHandle>(null);
@@ -169,37 +203,59 @@ export const BoardPage = () => {
         <SidePanel onOpenMissionDialog={() => setMissionOpen(true)} />
       </div>
 
-      <SaveBoardDialog
-        open={saveOpen}
-        defaultName={boardConfig.name}
-        onConfirm={handleSave}
-        onClose={() => setSaveOpen(false)}
-      />
-      <LoadBoardDialog
-        open={loadOpen}
-        onLoad={handleLoad}
-        onDelete={removeBoard}
-        onClose={() => setLoadOpen(false)}
-      />
-      <ImportBoardDialog
-        open={importOpen}
-        onClose={() => setImportOpen(false)}
-        onImported={(id) => {
-          handleLoad(id);
-          setImportOpen(false);
-        }}
-      />
-      <GeneratorDialog
-        open={generatorOpen}
-        onClose={() => setGeneratorOpen(false)}
-      />
-      <RosterImportDialog open={rosterOpen} onClose={() => setRosterOpen(false)} />
-      <MissionDialog open={missionOpen} onClose={() => setMissionOpen(false)} />
-      <BackgroundImageDialog
-        open={backgroundOpen}
-        onClose={() => setBackgroundOpen(false)}
-      />
-      <SyncDialog open={syncOpen} onClose={() => setSyncOpen(false)} />
+      {/*
+        Dialogs are conditionally rendered so the lazy `import()` only fires
+        the first time the user actually opens that dialog. A single Suspense
+        boundary catches all of them — the fallback is the empty dialog
+        backdrop area, which is fine for a sub-100 ms fetch.
+      */}
+      <Suspense fallback={null}>
+        {saveOpen ? (
+          <SaveBoardDialog
+            open={saveOpen}
+            defaultName={boardConfig.name}
+            onConfirm={handleSave}
+            onClose={() => setSaveOpen(false)}
+          />
+        ) : null}
+        {loadOpen ? (
+          <LoadBoardDialog
+            open={loadOpen}
+            onLoad={handleLoad}
+            onDelete={removeBoard}
+            onClose={() => setLoadOpen(false)}
+          />
+        ) : null}
+        {importOpen ? (
+          <ImportBoardDialog
+            open={importOpen}
+            onClose={() => setImportOpen(false)}
+            onImported={(id) => {
+              handleLoad(id);
+              setImportOpen(false);
+            }}
+          />
+        ) : null}
+        {generatorOpen ? (
+          <GeneratorDialog
+            open={generatorOpen}
+            onClose={() => setGeneratorOpen(false)}
+          />
+        ) : null}
+        {rosterOpen ? (
+          <RosterImportDialog open={rosterOpen} onClose={() => setRosterOpen(false)} />
+        ) : null}
+        {missionOpen ? (
+          <MissionDialog open={missionOpen} onClose={() => setMissionOpen(false)} />
+        ) : null}
+        {backgroundOpen ? (
+          <BackgroundImageDialog
+            open={backgroundOpen}
+            onClose={() => setBackgroundOpen(false)}
+          />
+        ) : null}
+        {syncOpen ? <SyncDialog open={syncOpen} onClose={() => setSyncOpen(false)} /> : null}
+      </Suspense>
     </div>
   );
 };

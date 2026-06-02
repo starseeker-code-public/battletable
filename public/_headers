@@ -1,0 +1,19 @@
+# Cache hashed Vite assets aggressively — they're content-hashed so they can
+# safely live in the user's cache forever.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Service worker and manifest must be revalidated each load so updates ship.
+/sw.js
+  Cache-Control: no-cache, no-store, must-revalidate
+/workbox-*.js
+  Cache-Control: public, max-age=86400
+/manifest.webmanifest
+  Cache-Control: public, max-age=3600
+
+# HTML shell — short cache so users pick up new releases quickly.
+/*
+  Cache-Control: public, max-age=0, must-revalidate
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()

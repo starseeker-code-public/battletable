@@ -104,6 +104,18 @@ export const SettingsPage = () => {
       </section>
 
       <section className="rounded-md bg-slate-900/60 p-4 text-sm">
+        <h2 className="text-sm font-semibold text-slate-100">Cloudflare Pages deploy</h2>
+        <p className="mt-1 text-xs text-slate-400">
+          Static SPA. <code>npm run build</code> writes <code>dist/</code>; point
+          Cloudflare Pages at it with build command <code>npm run build</code> and output
+          directory <code>dist</code>. The <code>public/_redirects</code> file routes
+          unknown paths back to <code>index.html</code> so React Router can handle them,
+          and <code>public/_headers</code> sets long cache lifetimes on hashed assets +
+          short cache on the HTML shell.
+        </p>
+      </section>
+
+      <section className="rounded-md bg-slate-900/60 p-4 text-sm">
         <h2 className="text-sm font-semibold text-slate-100">Desktop build</h2>
         <p className="mt-1 text-xs text-slate-400">
           A Tauri 2 wrap is configured under <code>src-tauri/</code>. With the Rust

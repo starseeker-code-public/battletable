@@ -50,4 +50,24 @@ export default defineConfig({
       "@": fileURLToPath(new URL("./src", import.meta.url)),
     },
   },
+  build: {
+    // Bump the warning ceiling: the konva vendor chunk is the bulk of the app
+    // and there's no further splitting we can do without runtime cost.
+    chunkSizeWarningLimit: 700,
+    rollupOptions: {
+      output: {
+        // Vendor chunks group dependencies by lifecycle so they can be cached
+        // long-term and only invalidated when their own version bumps,
+        // independent of app-code changes.
+        manualChunks: {
+          "vendor-react": ["react", "react-dom", "react-router-dom"],
+          "vendor-konva": ["konva", "react-konva"],
+          "vendor-geometry": ["@flatten-js/core", "rbush", "martinez-polygon-clipping"],
+          "vendor-state": ["zustand", "dexie"],
+          "vendor-validation": ["zod", "react-hook-form", "@hookform/resolvers"],
+          "vendor-utils": ["date-fns", "ulid"],
+        },
+      },
+    },
+  },
 });
