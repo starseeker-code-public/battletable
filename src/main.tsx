@@ -2,6 +2,7 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import { RouterProvider } from "react-router-dom";
 import { router } from "./routes";
+import { registerServiceWorker } from "./pwa";
 import "./index.css";
 
 const rootEl = document.getElementById("root");
@@ -14,3 +15,5 @@ createRoot(rootEl).render(
     <RouterProvider router={router} />
   </React.StrictMode>,
 );
+
+registerServiceWorker();

@@ -1,13 +1,64 @@
+import { useSettingsStore } from "@/store/settingsStore";
+
 export const SettingsPage = () => {
+  const rosterHost = useSettingsStore((s) => s.rosterHost);
+  const useMockRoster = useSettingsStore((s) => s.useMockRoster);
+  const setRosterHost = useSettingsStore((s) => s.setRosterHost);
+  const setUseMockRoster = useSettingsStore((s) => s.setUseMockRoster);
+
   return (
-    <div className="flex flex-1 flex-col gap-3 p-6 text-slate-200">
+    <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-6 text-slate-200">
       <h1 className="text-lg font-semibold">Settings</h1>
-      <p className="text-sm text-slate-400">
-        Phase 1 keeps things minimal: tools live on the toolbar, the canvas state lives in this
-        browser, and there is no backend. Phase 2 will introduce LOS, charge ranges, and PNG
-        export.
-      </p>
-      <div className="rounded-md bg-slate-900/60 p-3 text-sm">
+
+      <section className="space-y-3 rounded-md bg-slate-900/60 p-4 text-sm">
+        <h2 className="text-sm font-semibold text-slate-100">PP4 Roster integration</h2>
+        <p className="text-xs text-slate-400">
+          Configure the host where PP4 Roster is served. Lists are fetched from{" "}
+          <code className="rounded bg-slate-800 px-1">/api/lists?owner=me</code> on that
+          host. Leave blank or check "use sample data" to test offline.
+        </p>
+
+        <label className="block">
+          <span className="text-xs text-slate-400">Host</span>
+          <input
+            value={rosterHost}
+            onChange={(e) => setRosterHost(e.target.value)}
+            placeholder="https://roster.example.com"
+            className="mt-1 w-full rounded-md bg-slate-800 px-2 py-1 text-sm text-slate-100 ring-1 ring-slate-700 focus:ring-amber-400"
+          />
+        </label>
+
+        <label className="flex items-center gap-2 text-xs">
+          <input
+            type="checkbox"
+            checked={useMockRoster}
+            onChange={(e) => setUseMockRoster(e.target.checked)}
+            className="accent-amber-500"
+          />
+          Use sample data instead of calling Roster
+        </label>
+      </section>
+
+      <section className="rounded-md bg-slate-900/60 p-4 text-sm">
+        <h2 className="text-sm font-semibold text-slate-100">Offline / install</h2>
+        <p className="mt-1 text-xs text-slate-400">
+          BattleTable installs as a PWA — the service worker caches the app shell so it
+          works at the FLGS with no Wi-Fi. To install on Chrome / Edge, click the
+          install icon in the address bar; on iOS Safari, use Share &gt; Add to Home
+          Screen.
+        </p>
+      </section>
+
+      <section className="rounded-md bg-slate-900/60 p-4 text-sm">
+        <h2 className="text-sm font-semibold text-slate-100">Desktop build</h2>
+        <p className="mt-1 text-xs text-slate-400">
+          A Tauri 2 wrap is configured under <code>src-tauri/</code>. With the Rust
+          toolchain installed, run <code>npm run tauri dev</code> for a hot-reloading
+          window or <code>npm run tauri build</code> to produce a native installer.
+        </p>
+      </section>
+
+      <section className="rounded-md bg-slate-900/60 p-4 text-sm">
         <h2 className="text-sm font-semibold text-slate-100">Keyboard shortcuts</h2>
         <ul className="mt-2 grid grid-cols-2 gap-y-1 text-xs text-slate-400">
           <li>
@@ -38,7 +89,7 @@ export const SettingsPage = () => {
             <kbd className="rounded bg-slate-800 px-1">Ctrl+Shift+Z</kbd> Redo
           </li>
         </ul>
-      </div>
+      </section>
     </div>
   );
 };

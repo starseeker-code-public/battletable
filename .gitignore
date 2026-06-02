@@ -36,8 +36,13 @@ Thumbs.db
 *.swp
 *.swo
 
-# Vite
+# Vite / PWA generated assets
 .vite/
+dev-dist/
+
+# Tauri build output
+src-tauri/target/
+src-tauri/gen/
 
 # TypeScript
 *.tsbuildinfo

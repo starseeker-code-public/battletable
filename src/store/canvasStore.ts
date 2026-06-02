@@ -109,6 +109,7 @@ export interface CanvasStore {
   moveToken: (id: string, position: Vec2) => void;
   deleteTokens: (ids: string[]) => void;
   duplicateToken: (id: string) => void;
+  appendTokens: (tokens: Token[]) => void;
 
   addTerrain: (terrain: Omit<Terrain, "id" | "boardId">) => Terrain;
   updateTerrain: (id: string, patch: Partial<Terrain>) => void;
@@ -287,6 +288,13 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
       losFrom: s.losFrom && set0.has(s.losFrom) ? null : s.losFrom,
       losTo: s.losTo && set0.has(s.losTo) ? null : s.losTo,
     }));
+    get().pushHistory();
+  },
+
+  appendTokens: (tokens) => {
+    const state = get();
+    const rebound = tokens.map((t) => ({ ...t, boardId: state.boardConfig.id }));
+    set({ tokens: [...state.tokens, ...rebound] });
     get().pushHistory();
   },
 

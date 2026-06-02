@@ -1,4 +1,5 @@
 import { NavLink, Outlet } from "react-router-dom";
+import { PwaStatus } from "./PwaStatus";
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
   `px-3 py-1.5 rounded-md text-sm transition-colors ${
@@ -35,6 +36,7 @@ export const AppLayout = () => {
       <main className="flex min-h-0 flex-1">
         <Outlet />
       </main>
+      <PwaStatus />
     </div>
   );
 };

@@ -6,6 +6,7 @@ import { SaveBoardDialog } from "@/components/BoardLibrary/SaveBoardDialog";
 import { LoadBoardDialog } from "@/components/BoardLibrary/LoadBoardDialog";
 import { ImportBoardDialog } from "@/components/BoardLibrary/ImportBoardDialog";
 import { GeneratorDialog } from "@/components/BoardLibrary/GeneratorDialog";
+import { RosterImportDialog } from "@/components/BoardLibrary/RosterImportDialog";
 import { useCanvasStore } from "@/store/canvasStore";
 import { serializeBoard, useSavedBoardsStore } from "@/store/savedBoardsStore";
 import type { SavedBoard } from "@/types/board";
@@ -34,6 +35,7 @@ export const BoardPage = () => {
   const [loadOpen, setLoadOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [generatorOpen, setGeneratorOpen] = useState(false);
+  const [rosterOpen, setRosterOpen] = useState(false);
 
   const handleSave = useCallback(
     (name: string) => {
@@ -133,6 +135,7 @@ export const BoardPage = () => {
         onImport={() => setImportOpen(true)}
         onExportPng={handleExportPng}
         onGenerator={() => setGeneratorOpen(true)}
+        onRoster={() => setRosterOpen(true)}
       />
       <div className="flex min-h-0 flex-1">
         <div className="flex min-h-0 flex-1 bg-slate-950">
@@ -165,6 +168,7 @@ export const BoardPage = () => {
         open={generatorOpen}
         onClose={() => setGeneratorOpen(false)}
       />
+      <RosterImportDialog open={rosterOpen} onClose={() => setRosterOpen(false)} />
     </div>
   );
 };
