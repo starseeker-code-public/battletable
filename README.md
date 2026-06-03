@@ -8,12 +8,6 @@ The user story: pull this up on a phone or tablet at the FLGS to settle
 line-of-sight arguments, plan a 9″ charge, lay out a balanced battlefield
 before unboxing models, or capture a snapshot of your finished game.
 
-> The original brief lives at [`env/pp3-battletable.md`](env/pp3-battletable.md)
-> (gitignored). Phases 1–5 came from there; phases 6–16 are post-brief
-> reliability, UX, and performance work, and phase 17 is the 1.0.0 polish
-> pass (changelog, type tightening, relay integration tests). Per-phase
-> detail lives in commit messages.
-
 ## Quick start
 
 ```bash
