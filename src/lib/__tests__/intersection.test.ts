@@ -40,6 +40,15 @@ describe("pointInPolygon", () => {
     expect(() => pointInPolygon({ x: 2, y: 0 }, square)).not.toThrow();
     expect(typeof pointInPolygon({ x: 2, y: 0 }, square)).toBe("boolean");
   });
+  it("pins the current answer for the bottom and top edge midpoints", () => {
+    // Edge-on-vertex behaviour is documented as undefined. The strict
+    // `>` comparison in the ray-cast happens to return true for the bottom
+    // edge and false for the top edge (asymmetric — that's the nature of
+    // the ambiguity). Pin both so a future refactor that flips either is
+    // caught and reviewed deliberately.
+    expect(pointInPolygon({ x: 2, y: 0 }, square)).toBe(true);
+    expect(pointInPolygon({ x: 2, y: 4 }, square)).toBe(false);
+  });
 });
 
 describe("segmentIntersectsPolygon", () => {

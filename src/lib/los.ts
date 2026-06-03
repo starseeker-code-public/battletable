@@ -10,6 +10,11 @@ export const SAMPLE_COUNT = 9;
  * (filter / spread), so a new identity reliably means "rebuild"; mouse-drag
  * recomputes on the same identity reuse the cache. The WeakMap lets GC
  * reclaim the entry when the old array is no longer referenced.
+ *
+ * INVARIANT — callers must NOT mutate a terrain array (or its members)
+ * in place. The cache keys on identity, so an in-place edit will return a
+ * stale index. canvasStore enforces this by always producing fresh arrays;
+ * if you add a new caller path, do the same.
  */
 const indexCache = new WeakMap<Terrain[], TerrainBush>();
 

@@ -122,6 +122,25 @@ describe("auto-save scheduler (immediate trigger)", () => {
     expect(useSavedBoardsStore.getState().boards).toHaveLength(0);
   });
 
+  it("backfills isAutoDraft when finding a legacy name-only draft", async () => {
+    // Simulate a draft saved before the isAutoDraft flag existed: stored with
+    // the legacy name, no flag set.
+    const legacy = await useSavedBoardsStore
+      .getState()
+      .save(AUTOSAVE_DRAFT_NAME, useCanvasStore.getState().boardConfig, [], []);
+    expect(legacy.isAutoDraft).toBeUndefined();
+
+    useSettingsStore.getState().setAutoSaveEnabled(true);
+    useCanvasStore.getState().placeToken({ x: 5, y: 5 });
+    await __runAutoSaveNow();
+
+    const state = useSavedBoardsStore.getState();
+    // Still one record, but now tagged so the name fallback won't match again.
+    expect(state.boards).toHaveLength(1);
+    expect(state.boards[0].id).toBe(legacy.id);
+    expect(state.boards[0].isAutoDraft).toBe(true);
+  });
+
   it("safe runner serializes concurrent invocations (no duplicate drafts)", async () => {
     useSettingsStore.getState().setAutoSaveEnabled(true);
     useCanvasStore.getState().placeToken({ x: 5, y: 5 });

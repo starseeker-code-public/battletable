@@ -15,19 +15,21 @@ const PEER_BROADCAST_TYPES = new Set(["state", "chat"]);
 // Defaults for the per-connection guards. Sized for the BattleTable client's
 // typical traffic: state messages debounced at 250 ms upstream means ≤ 4/s
 // of state plus the occasional chat — 30/s leaves plenty of headroom while
-// stopping a flood at ~30× normal.
-const DEFAULT_MAX_MESSAGE_BYTES = 256 * 1024; // a full state with photos? still bounded; >> normal
+// stopping a flood at ~30× normal. Background photos aren't synced (see
+// src/lib/sync.ts), so state payloads stay small and 256 KB is generous.
+const DEFAULT_MAX_MESSAGE_BYTES = 256 * 1024;
 const DEFAULT_RATE_PER_SECOND = 30;
 
 /**
  * Start a multiplayer relay on `port` (0 = random). Options:
  *
  * - `quiet`: suppress connection log lines (used in tests).
- * - `allowedOrigins`: list of permitted `Origin` headers. `null` (default)
- *   means accept any origin — fine for `localhost`. Set to e.g.
- *   `["https://battletable.example"]` when running the relay on a public
- *   host that should only serve a known deployment.
- * - `maxMessageBytes`: per-frame size cap. Oversized messages are dropped.
+ * - `allowedOrigins`: list of permitted `Origin` headers, matched
+ *   case-insensitively. `null` (default) means accept any origin — fine for
+ *   `localhost`. Set to e.g. `["https://battletable.example"]` when running
+ *   the relay on a public host that should only serve a known deployment.
+ * - `maxMessageBytes`: per-frame size cap, enforced by `ws` at the protocol
+ *   layer. Frames over this size are dropped before the message event fires.
  * - `ratePerSecond`: per-connection message ceiling, refilled continuously.
  *   Excess messages are silently dropped.
  */
@@ -40,10 +42,12 @@ export const createSyncRelay = (
     ratePerSecond = DEFAULT_RATE_PER_SECOND,
   } = {},
 ) => {
+  const normalizedAllowed =
+    allowedOrigins != null ? allowedOrigins.map((o) => o.toLowerCase()) : null;
   const verifyClient =
-    allowedOrigins != null
+    normalizedAllowed != null
       ? ({ origin }, cb) => {
-          if (origin && allowedOrigins.includes(origin)) cb(true);
+          if (origin && normalizedAllowed.includes(origin.toLowerCase())) cb(true);
           else cb(false, 403, "Origin not allowed");
         }
       : undefined;
@@ -93,13 +97,20 @@ export const createSyncRelay = (
     };
     peers.set(ws, { id: null, displayName: null });
 
+    // Absorb per-connection errors (oversized frames, malformed protocol,
+    // socket-level resets) so they don't crash the process. The `close`
+    // handler below will then clean up the room membership.
+    ws.on("error", () => {
+      // intentionally silent — close handler runs next and tears down
+    });
+
     if (!quiet) console.log(`[relay] +peer ${room} (${peers.size} now)`);
 
     ws.on("message", (data) => {
-      // Reject oversized frames before parsing. `maxPayload` on the server
-      // also enforces this at the protocol layer, but defending here keeps
-      // the JSON.parse off the hot path if `ws` ever loosens that.
-      if (data.length > maxMessageBytes) return;
+      // Oversized frames are dropped by `WebSocketServer({ maxPayload })`
+      // at the protocol layer before the message event ever fires, so we
+      // don't need a JS-level size guard here — and a `data.length` check
+      // would be wrong anyway (UTF-16 code units, not bytes).
       if (!consume()) return;
       let parsed;
       try {

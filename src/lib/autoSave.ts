@@ -85,18 +85,20 @@ const runSave = async (): Promise<void> => {
 
     // No source yet — reuse the single record tagged isAutoDraft. We also
     // fall back to matching by the legacy name string so users with a draft
-    // saved before the flag existed don't end up with two drafts; when found
-    // by name we backfill the flag in the same update.
+    // saved before the flag existed don't end up with two drafts; the next
+    // update backfills the flag, after which the name-string fallback
+    // never matches again for that record.
     const existingDraft =
       savedStore.boards.find((b) => b.isAutoDraft) ??
       savedStore.boards.find((b) => b.name === AUTOSAVE_DRAFT_NAME);
     if (existingDraft) {
-      await savedStore.update(existingDraft.id, {
+      const patch = {
         config: canvas.boardConfig,
         tokens,
         terrain,
-        ...(existingDraft.isAutoDraft ? {} : { isAutoDraft: true }),
-      });
+        ...(existingDraft.isAutoDraft ? null : { isAutoDraft: true }),
+      };
+      await savedStore.update(existingDraft.id, patch);
       canvas.setCurrentBoardSourceId(existingDraft.id);
       status.markSaved(AUTOSAVE_DRAFT_NAME);
       return;

@@ -211,7 +211,8 @@ describe("sync relay (integration)", () => {
 
   it("drops messages over the rate limit", async () => {
     // Spin up a relay with a tight 5/s budget so a burst of 12 messages is
-    // forced to overflow; assert that the other peer receives only a subset.
+    // forced to overflow; assert the other peer receives at most ~one bucket
+    // worth (5 tokens + a small refill over the 60 ms wait ≈ 5-6 frames).
     await relay.close();
     relay = createSyncRelay(0, { quiet: true, ratePerSecond: 5 });
     await wait(20);
@@ -238,7 +239,9 @@ describe("sync relay (integration)", () => {
 
     const got = bobReceived.filter((m) => m.type === "state").length - baseline;
     expect(got).toBeGreaterThan(0);
-    expect(got).toBeLessThan(12);
+    // Bucket = 5 initial tokens, plus refill of ~0.3 token in the 60 ms wait.
+    // Anything more than 7 indicates the limiter isn't engaging.
+    expect(got).toBeLessThanOrEqual(7);
     alice.close();
     bob.close();
   });
@@ -262,6 +265,68 @@ describe("sync relay (integration)", () => {
       ws.on("unexpected-response", () => resolve("rejected"));
     });
     expect(reject).not.toBe("opened");
+  });
+
+  it("accepts connections whose Origin is in the allowlist (case-insensitive)", async () => {
+    await relay.close();
+    relay = createSyncRelay(0, {
+      quiet: true,
+      allowedOrigins: ["https://battletable.example"],
+    });
+    await wait(20);
+    const u = `ws://127.0.0.1:${relay.port}/room/origin-ok`;
+    // Mixed-case Origin must still match — RFC 6454 lowercase normalisation
+    // happens in clients, but we defend in depth.
+    const outcome = await new Promise((resolve) => {
+      const ws = new WebSocket(u, { headers: { Origin: "https://BattleTable.Example" } });
+      ws.on("open", () => {
+        ws.close();
+        resolve("opened");
+      });
+      ws.on("error", () => resolve("error"));
+    });
+    expect(outcome).toBe("opened");
+  });
+
+  it("enforces maxMessageBytes at the protocol layer", async () => {
+    await relay.close();
+    relay = createSyncRelay(0, { quiet: true, maxMessageBytes: 256 });
+    await wait(20);
+    const u = `ws://127.0.0.1:${relay.port}/room/size`;
+    const alice = await openSocket(u);
+    const bob = await openSocket(u);
+    const bobReceived = collectMessages(bob);
+    alice.send(JSON.stringify({ type: "hello", senderId: "alice", displayName: "Alice" }));
+    bob.send(JSON.stringify({ type: "hello", senderId: "bob", displayName: "Bob" }));
+    await wait(30);
+    const baseline = bobReceived.filter((m) => m.type === "state").length;
+
+    // Build a payload comfortably larger than the 256-byte cap.
+    const huge = JSON.stringify({
+      type: "state",
+      seq: 1,
+      senderId: "alice",
+      payload: {
+        v: 1,
+        config: {},
+        tokens: [],
+        terrain: [],
+        filler: "x".repeat(2000),
+      },
+    });
+    // ws closes the socket on oversized frames; swallow the close-related error.
+    alice.on("error", () => {});
+    alice.send(huge);
+    await wait(40);
+
+    const got = bobReceived.filter((m) => m.type === "state").length - baseline;
+    expect(got).toBe(0);
+    try {
+      alice.close();
+    } catch {
+      // already closed by the size cap
+    }
+    bob.close();
   });
 
   it("isolates rooms — a peer in room A does not see room B traffic", async () => {
