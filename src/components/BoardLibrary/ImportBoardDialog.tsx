@@ -21,7 +21,7 @@ export const ImportBoardDialog = ({ open, onClose, onImported }: Props) => {
   const handleImport = async () => {
     const board = await importFromJson(text);
     if (!board) {
-      setError("Could not parse the JSON. Expected an exported BattleTable board.");
+      setError("Could not parse the JSON. Expected an exported Tacticum board.");
       return;
     }
     setError(null);

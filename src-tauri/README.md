@@ -1,4 +1,4 @@
-# BattleTable — Tauri 2 desktop wrap
+# Tacticum — Tauri 2 desktop wrap
 
 This directory holds the Tauri 2 desktop wrap configured in Phase 4. The
 frontend (Vite + React) is reused unchanged; Tauri provides a native window,
@@ -38,7 +38,7 @@ npm run tauri build
 ## What's configured
 
 - **`tauri.conf.json`**: window 1280×800 (min 960×640), product name
-  "BattleTable", identifier `com.battletable.app`. CSP is locked down to
+  "Tacticum", identifier `com.battletable.app`. CSP is locked down to
   `default-src 'self'; img-src 'self' data: blob:; style-src 'self'
   'unsafe-inline'; font-src 'self' data:; connect-src 'self' https:;`. Tighten
   `connect-src` once you know your Roster host.

@@ -31,10 +31,10 @@ const SHORTCUTS: Array<{ keys: string; action: string }> = [
 
 export const OnboardingDialog = ({ open, onClose }: Props) => {
   return (
-    <Dialog open={open} onClose={onClose} title="Welcome to BattleTable" widthClassName="w-[640px]">
+    <Dialog open={open} onClose={onClose} title="Welcome to Tacticum" widthClassName="w-[640px]">
       <div className="space-y-4 overflow-y-auto px-4 py-3 text-sm">
         <p className="text-xs text-slate-400">
-          BattleTable is a planning + arbitration tool for Warhammer 40K. Drop tokens and
+          Tacticum is a planning + arbitration tool for Warhammer 40K. Drop tokens and
           terrain on a digital 60×44 board, settle line-of-sight arguments, and save
           layouts you've built. Nothing leaves your browser unless you turn on multiplayer.
         </p>
@@ -90,7 +90,7 @@ export const OnboardingDialog = ({ open, onClose }: Props) => {
               physical board and calibrates inches against a known distance.
             </li>
             <li>
-              You can install BattleTable as a PWA from the browser address bar for
+              You can install Tacticum as a PWA from the browser address bar for
               offline use at the FLGS.
             </li>
           </ul>

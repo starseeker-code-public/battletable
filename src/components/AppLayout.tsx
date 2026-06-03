@@ -35,7 +35,7 @@ export const AppLayout = () => {
         <div className="flex items-center gap-2">
           <div className="h-6 w-6 rounded-sm bg-amber-500" aria-hidden />
           <span className="text-sm font-semibold tracking-wide text-slate-100">
-            BattleTable
+            Tacticum
           </span>
         </div>
         <nav className="flex items-center gap-1">

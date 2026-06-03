@@ -49,7 +49,7 @@ export class ErrorBoundary extends Component<Props, State> {
         <div className="w-full max-w-xl space-y-3 rounded-lg border border-red-700/60 bg-slate-900 p-5 shadow-xl">
           <h2 className="text-base font-semibold text-red-300">Something went wrong.</h2>
           <p className="text-xs text-slate-400">
-            BattleTable hit an unexpected error. Your saved boards in IndexedDB are
+            Tacticum hit an unexpected error. Your saved boards in IndexedDB are
             untouched. Reset to try again, or refresh the page if the issue persists.
           </p>
           <pre className="max-h-48 overflow-auto rounded bg-slate-950 p-2 font-mono text-[11px] text-slate-300">

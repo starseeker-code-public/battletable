@@ -151,7 +151,7 @@ export const SettingsPage = () => {
       <section className="space-y-2 rounded-md bg-slate-900/60 p-4 text-sm">
         <h2 className="text-sm font-semibold text-slate-100">Auto-save</h2>
         <p className="text-xs text-slate-400">
-          When enabled, BattleTable saves the canvas to IndexedDB about{" "}
+          When enabled, Tacticum saves the canvas to IndexedDB about{" "}
           {Math.round(AUTOSAVE_DEBOUNCE_MS / 1000)} seconds after each change.
           If you've already saved or loaded a board it's updated in place;
           otherwise it creates a single shared draft named{" "}
@@ -172,7 +172,7 @@ export const SettingsPage = () => {
       <section className="rounded-md bg-slate-900/60 p-4 text-sm">
         <h2 className="text-sm font-semibold text-slate-100">Rules edition</h2>
         <p className="mt-1 text-xs text-slate-400">
-          BattleTable supports per-board rules editions via the toolbar selector. Rule
+          Tacticum supports per-board rules editions via the toolbar selector. Rule
           constants (objective control range, deep-strike exclusion, charge ranges, LOS
           sampling) are sourced from <code>src/data/rules.ts</code>. The 11th-edition entry
           is a placeholder copy of 10th — update those values as GW publishes the new
@@ -183,7 +183,7 @@ export const SettingsPage = () => {
       <section className="rounded-md bg-slate-900/60 p-4 text-sm">
         <h2 className="text-sm font-semibold text-slate-100">Offline / install</h2>
         <p className="mt-1 text-xs text-slate-400">
-          BattleTable installs as a PWA — the service worker caches the app shell so it
+          Tacticum installs as a PWA — the service worker caches the app shell so it
           works at the FLGS with no Wi-Fi. To install on Chrome / Edge, click the
           install icon in the address bar; on iOS Safari, use Share &gt; Add to Home
           Screen.

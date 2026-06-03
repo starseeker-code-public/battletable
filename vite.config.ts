@@ -15,8 +15,8 @@ export default defineConfig({
       injectRegister: false,
       includeAssets: ["favicon.svg", "icon.svg"],
       manifest: {
-        name: "BattleTable",
-        short_name: "BattleTable",
+        name: "Tacticum",
+        short_name: "Tacticum",
         description: "Top-down digital tabletop planner for Warhammer 40K 10th ed.",
         theme_color: "#0b0f17",
         background_color: "#0b0f17",

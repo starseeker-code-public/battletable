@@ -1,4 +1,4 @@
-# BattleTable
+# Tacticum
 
 A top-down digital tabletop planner for **Warhammer 40K, 10th edition**. Built
 as a client-side React + Konva app that runs in the browser, installs as a
@@ -223,3 +223,8 @@ summarises everything that shipped across the brief's phases 1–5 and the
 twelve post-brief phases that followed, plus the known limitations
 (unverified Tauri build, 11th-edition placeholders, etc.). Per-phase
 detail is in commit messages — `git log --oneline` is the cleanest read.
+
+## ToDo
+
+- **Replace the placeholder domain** — update the canonical URL and Open Graph image URL in [`index.html`](index.html) (search for `tacticum.app`) with the real production URL once the Cloudflare Pages deployment is live.
+- **Add `public/og-image.png`** — create a 1200×630 PNG for link previews (Slack, WhatsApp, iMessage, Twitter/X). The existing [`public/icon.svg`](public/icon.svg) is a good starting point to build the preview image from.

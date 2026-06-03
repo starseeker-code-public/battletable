@@ -65,7 +65,7 @@ export const MissionDialog = ({ open, onClose }: Props) => {
               Primary mission
             </h3>
             <p className="mt-1 text-xs text-slate-400">
-              Annotates the board state. BattleTable doesn't score — this is a reference for
+              Annotates the board state. Tacticum doesn't score — this is a reference for
               what the primary asks for so you can plan around it.
             </p>
             <ul className="mt-3 space-y-2">

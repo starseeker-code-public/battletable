@@ -48,7 +48,7 @@ export const SyncDialog = ({ open, onClose }: Props) => {
     >
         <div className="space-y-3 overflow-y-auto px-4 py-3 text-sm">
           <p className="text-xs text-slate-400">
-            Connect to a BattleTable relay to plan deployment with a remote opponent. The
+            Connect to a Tacticum relay to plan deployment with a remote opponent. The
             tiny relay server in <code>tools/sync-server.js</code> just broadcasts messages
             between peers in the same room.
           </p>
