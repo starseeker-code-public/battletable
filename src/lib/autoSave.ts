@@ -14,13 +14,40 @@ interface SchedulerHandle {
 }
 
 let active: SchedulerHandle | null = null;
+/**
+ * Guards against two `runSave()` instances awaiting Dexie at the same time.
+ * Dexie serialises its own writes, but the second runner can race the first's
+ * `setCurrentBoardSourceId` and produce duplicate "Auto-save draft" entries.
+ * If a save is already in flight when the timer fires, mark a re-run and let
+ * the in-flight one schedule it after it finishes.
+ */
+let runInFlight = false;
+let rerunRequested = false;
 
 const scheduleSave = (handle: SchedulerHandle): void => {
   if (handle.timer != null) window.clearTimeout(handle.timer);
   handle.timer = window.setTimeout(() => {
     handle.timer = null;
-    void runSave();
+    void runSaveSafely();
   }, AUTOSAVE_DEBOUNCE_MS);
+};
+
+const runSaveSafely = async (): Promise<void> => {
+  if (runInFlight) {
+    rerunRequested = true;
+    return;
+  }
+  runInFlight = true;
+  try {
+    await runSave();
+  } finally {
+    runInFlight = false;
+    if (rerunRequested) {
+      rerunRequested = false;
+      // Don't await — let the next save run on its own microtask.
+      void runSaveSafely();
+    }
+  }
 };
 
 const runSave = async (): Promise<void> => {
@@ -88,7 +115,15 @@ const runSave = async (): Promise<void> => {
 const subscribeWhenEnabled = (handle: SchedulerHandle): void => {
   handle.unsubscribeCanvas();
   handle.unsubscribeCanvas = useCanvasStore.subscribe((s, prev) => {
-    if (s.historyIndex === prev.historyIndex) return;
+    // Both gates: pushHistory advances historyIndex, pushHistoryGrouped
+    // collapses bursts so historyIndex stays the same but lastHistoryTimestamp
+    // bumps. Watching both keeps a 5-token burst from being silently dropped.
+    if (
+      s.historyIndex === prev.historyIndex &&
+      s.lastHistoryTimestamp === prev.lastHistoryTimestamp
+    ) {
+      return;
+    }
     scheduleSave(handle);
   });
 };
@@ -138,3 +173,6 @@ export const stopAutoSave = (): void => {
 
 /** Test-only: forces an immediate save attempt, bypassing the debounce. */
 export const __runAutoSaveNow = runSave;
+export const __runAutoSaveSafelyNow = runSaveSafely;
+/** Test-only: read inflight state without touching the closure. */
+export const __isAutoSaveInFlight = (): boolean => runInFlight;

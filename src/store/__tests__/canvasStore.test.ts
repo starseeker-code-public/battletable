@@ -195,6 +195,40 @@ describe("canvasStore", () => {
       expect(useCanvasStore.getState().historyIndex).toBe(before + 2);
     });
 
+    it("grouped pushes don't silently drop subscriber notifications (regression for the subscription-gate bug)", async () => {
+      // Subscribers (autoSave, multiplayer sync) gate on EITHER historyIndex
+      // OR lastHistoryTimestamp changing. The bug we're guarding against:
+      // a burst of 5 placements collapses to one history entry, historyIndex
+      // stays constant — and the OLD gate (`historyIndex !== prev.historyIndex`
+      // only) silently dropped placements 2..5.
+      let fires = 0;
+      let prevIdx = useCanvasStore.getState().historyIndex;
+      let prevTs = useCanvasStore.getState().lastHistoryTimestamp;
+      const unsubscribe = useCanvasStore.subscribe((s) => {
+        if (s.historyIndex === prevIdx && s.lastHistoryTimestamp === prevTs) {
+          return;
+        }
+        fires++;
+        prevIdx = s.historyIndex;
+        prevTs = s.lastHistoryTimestamp;
+      });
+      try {
+        useCanvasStore.getState().placeToken({ x: 5, y: 5 });
+        // Make sure Date.now() advances between calls; jsdom is fast enough
+        // to fire two `placeToken`s inside one millisecond.
+        await new Promise((r) => setTimeout(r, 5));
+        useCanvasStore.getState().placeToken({ x: 6, y: 6 });
+        await new Promise((r) => setTimeout(r, 5));
+        useCanvasStore.getState().placeToken({ x: 7, y: 7 });
+      } finally {
+        unsubscribe();
+      }
+      // Three placements → at least three subscriber fires under the new gate.
+      // Under the old bug-gate this would be 1 (only the first non-collapsed
+      // push advanced historyIndex).
+      expect(fires).toBeGreaterThanOrEqual(3);
+    });
+
     it("appendTokens (Roster bulk) is its own undo step regardless of window", () => {
       const before = useCanvasStore.getState().historyIndex;
       // Two non-adjacent appendTokens calls collapse if within the window.

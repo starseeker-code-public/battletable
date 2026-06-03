@@ -124,6 +124,26 @@ export const BattleCanvas = forwardRef<BattleCanvasHandle>((_props, ref) => {
     [stageHeight, heightPx, pan.y, pxPerInch],
   );
 
+  // Refs feed live board / size values into the pinch handler without
+  // forcing it to re-subscribe (and abort an in-progress gesture) on every
+  // board-size change.
+  const pinchSizeRef = useRef({
+    stageWidth,
+    stageHeight,
+    boardWidthIn: boardConfig.widthIn,
+    boardHeightIn: boardConfig.heightIn,
+    pxPerInchBase: boardConfig.pxPerInch,
+  });
+  useEffect(() => {
+    pinchSizeRef.current = {
+      stageWidth,
+      stageHeight,
+      boardWidthIn: boardConfig.widthIn,
+      boardHeightIn: boardConfig.heightIn,
+      pxPerInchBase: boardConfig.pxPerInch,
+    };
+  });
+
   // Native two-finger gestures (pinch zoom + two-finger pan). Routed via raw
   // touch events on the container because Konva normalises everything down
   // to a single pointer.
@@ -131,7 +151,6 @@ export const BattleCanvas = forwardRef<BattleCanvasHandle>((_props, ref) => {
     const el = containerRef.current;
     if (!el) return;
     let pinch: PinchState | null = null;
-    const pxPerInchBase = boardConfig.pxPerInch;
     const clampZoom = (z: number) => Math.min(4, Math.max(0.25, z));
 
     const touchToContainerPx = (t: Touch): Vec2 => {
@@ -139,16 +158,14 @@ export const BattleCanvas = forwardRef<BattleCanvasHandle>((_props, ref) => {
       return { x: t.clientX - rect.left, y: t.clientY - rect.top };
     };
 
-    const computeBoardOrigin = (zoomNow: number): Vec2 => ({
-      x: Math.max(
-        RULER_GUTTER,
-        (stageWidth - boardConfig.widthIn * pxPerInchBase * zoomNow) / 2,
-      ),
-      y: Math.max(
-        RULER_GUTTER,
-        (stageHeight - boardConfig.heightIn * pxPerInchBase * zoomNow) / 2,
-      ),
-    });
+    const computeBoardOrigin = (zoomNow: number): Vec2 => {
+      const { stageWidth: sw, stageHeight: sh, boardWidthIn, boardHeightIn, pxPerInchBase } =
+        pinchSizeRef.current;
+      return {
+        x: Math.max(RULER_GUTTER, (sw - boardWidthIn * pxPerInchBase * zoomNow) / 2),
+        y: Math.max(RULER_GUTTER, (sh - boardHeightIn * pxPerInchBase * zoomNow) / 2),
+      };
+    };
 
     const onStart = (e: TouchEvent) => {
       if (e.touches.length < 2) {
@@ -176,7 +193,14 @@ export const BattleCanvas = forwardRef<BattleCanvasHandle>((_props, ref) => {
       const b = touchToContainerPx(e.touches[1]);
       const store = useCanvasStore.getState();
       const boardOrigin = computeBoardOrigin(store.zoom);
-      const next = updatePinch(pinch, a, b, boardOrigin, pxPerInchBase, clampZoom);
+      const next = updatePinch(
+        pinch,
+        a,
+        b,
+        boardOrigin,
+        pinchSizeRef.current.pxPerInchBase,
+        clampZoom,
+      );
       store.setZoom(next.zoom);
       store.setPan(next.panIn);
     };
@@ -201,7 +225,9 @@ export const BattleCanvas = forwardRef<BattleCanvasHandle>((_props, ref) => {
       el.removeEventListener("touchend", onEnd);
       el.removeEventListener("touchcancel", onEnd);
     };
-  }, [stageWidth, stageHeight, boardConfig.widthIn, boardConfig.heightIn, boardConfig.pxPerInch]);
+    // Subscribe ONCE. The pinchSizeRef effect keeps `computeBoardOrigin`
+    // current without aborting an in-progress gesture on size change.
+  }, []);
 
   const stageToBoardInches = useCallback(
     (sx: number, sy: number): Vec2 => ({

@@ -1,6 +1,6 @@
 [package]
 name = "battletable"
-version = "0.1.0"
+version = "1.0.0"
 description = "BattleTable desktop wrap"
 authors = ["BattleTable contributors"]
 edition = "2021"

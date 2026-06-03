@@ -573,6 +573,11 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
   cancelMovement: () => set({ movementPath: null, movementTokenId: null }),
 
   pushHistory: () => {
+    // Note: boardConfig.updatedAt is NOT bumped here. The disk record's
+    // updatedAt is the source of truth for "saved Ns ago" in the UI and is
+    // updated by savedBoardsStore on actual writes. Bumping it on every
+    // in-memory history push made the in-memory copy drift away from the
+    // disk record and conflated edit-session activity with persistence time.
     const state = get();
     const snapshot = snapshotOf(state.tokens, state.terrain);
     const trimmed = state.history.slice(0, state.historyIndex + 1);
@@ -584,7 +589,6 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
       historyIndex: next.length - 1,
       lastHistoryGroup: null,
       lastHistoryTimestamp: now(),
-      boardConfig: { ...state.boardConfig, updatedAt: now() },
     });
   },
 
@@ -606,7 +610,6 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
         history: next,
         historyIndex: next.length - 1,
         lastHistoryTimestamp: ts,
-        boardConfig: { ...state.boardConfig, updatedAt: ts },
       });
       return;
     }
@@ -619,7 +622,6 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
       historyIndex: next.length - 1,
       lastHistoryGroup: group,
       lastHistoryTimestamp: ts,
-      boardConfig: { ...state.boardConfig, updatedAt: ts },
     });
   },
 

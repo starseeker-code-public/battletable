@@ -49,7 +49,13 @@ export interface SavedBoardsStore {
     id: string,
     patch: Partial<
       Pick<SavedBoard, "name" | "notes" | "thumbnail" | "config" | "tokens" | "terrain">
-    >,
+    > & {
+      /**
+       * Pass `null` to explicitly clear the saved photo overlay, or a
+       * `BackgroundImage` to replace it. Omit to leave whatever's on disk.
+       */
+      background?: BackgroundImage | null;
+    },
   ) => Promise<void>;
   remove: (id: string) => Promise<void>;
   importFromJson: (raw: string) => Promise<SavedBoard | null>;
@@ -63,8 +69,8 @@ const handleError = (set: (p: Partial<SavedBoardsStore>) => void, e: unknown): v
 };
 
 const toLite = (board: SavedBoard): SavedBoardLite => {
-  const { background: _bg, ...rest } = board;
-  return rest;
+  const { background, ...rest } = board;
+  return { ...rest, hasBackground: background != null };
 };
 
 export const useSavedBoardsStore = create<SavedBoardsStore>((set, get) => ({

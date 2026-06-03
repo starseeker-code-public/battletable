@@ -5,7 +5,7 @@ import {
   BattleTableDb,
   __setDbForTests,
   deleteBoard,
-  listBoards,
+  listBoardsLite,
   migrateLegacyLocalStorage,
   putBoard,
   updateBoardFields,
@@ -45,26 +45,26 @@ describe("boardDb (Dexie + fake-indexeddb)", () => {
     __setDbForTests(null);
   });
 
-  it("putBoard + listBoards round-trip a record", async () => {
+  it("putBoard + listBoardsLite round-trip a record", async () => {
     await putBoard(makeBoard("a", "Alpha", 100));
-    const all = await listBoards();
+    const all = await listBoardsLite();
     expect(all).toHaveLength(1);
     expect(all[0].id).toBe("a");
     expect(all[0].name).toBe("Alpha");
   });
 
-  it("listBoards returns most-recent-first", async () => {
+  it("listBoardsLite returns most-recent-first", async () => {
     await putBoard(makeBoard("a", "Alpha", 100));
     await putBoard(makeBoard("b", "Beta", 300));
     await putBoard(makeBoard("c", "Gamma", 200));
-    const all = await listBoards();
+    const all = await listBoardsLite();
     expect(all.map((b) => b.id)).toEqual(["b", "c", "a"]);
   });
 
   it("deleteBoard removes the row", async () => {
     await putBoard(makeBoard("a", "Alpha", 100));
     await deleteBoard("a");
-    expect(await listBoards()).toHaveLength(0);
+    expect(await listBoardsLite()).toHaveLength(0);
   });
 
   it("updateBoardFields bumps updatedAt for ordering", async () => {
@@ -72,7 +72,7 @@ describe("boardDb (Dexie + fake-indexeddb)", () => {
     await putBoard(makeBoard("b", "Beta", 200));
     // Update Alpha — its bumped updatedAt should put it on top.
     await updateBoardFields("a", { name: "Alpha v2" });
-    const all = await listBoards();
+    const all = await listBoardsLite();
     expect(all[0].id).toBe("a");
     expect(all[0].name).toBe("Alpha v2");
   });
@@ -91,7 +91,7 @@ describe("migrateLegacyLocalStorage", () => {
 
   it("returns 0 and is a no-op when no legacy payload exists", async () => {
     expect(await migrateLegacyLocalStorage()).toBe(0);
-    expect(await listBoards()).toHaveLength(0);
+    expect(await listBoardsLite()).toHaveLength(0);
   });
 
   it("moves legacy boards into IndexedDB and clears the key", async () => {
@@ -104,7 +104,7 @@ describe("migrateLegacyLocalStorage", () => {
     const migrated = await migrateLegacyLocalStorage();
     expect(migrated).toBe(2);
     expect(localStorage.getItem("battletable.boards")).toBeNull();
-    const all = await listBoards();
+    const all = await listBoardsLite();
     expect(all).toHaveLength(2);
   });
 

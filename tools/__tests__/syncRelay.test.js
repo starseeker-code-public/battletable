@@ -1,0 +1,236 @@
+// @vitest-environment node
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { WebSocket } from "ws";
+import { createSyncRelay } from "../syncRelay.js";
+
+/**
+ * Helpers for integration-testing the relay. Each test boots a fresh relay
+ * on a random port (port=0) and tears it down afterwards.
+ */
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const openSocket = (url) =>
+  new Promise((resolve, reject) => {
+    const ws = new WebSocket(url);
+    ws.on("open", () => resolve(ws));
+    ws.on("error", reject);
+  });
+
+const collectMessages = (ws) => {
+  const received = [];
+  ws.on("message", (data) => {
+    try {
+      received.push(JSON.parse(data.toString()));
+    } catch {
+      received.push({ raw: data.toString() });
+    }
+  });
+  return received;
+};
+
+describe("sync relay (integration)", () => {
+  let relay;
+  let url;
+
+  beforeEach(async () => {
+    relay = createSyncRelay(0, { quiet: true });
+    // Wait for the server to bind so .port returns a real value.
+    await wait(20);
+    url = `ws://127.0.0.1:${relay.port}/room/test`;
+  });
+
+  afterEach(async () => {
+    await relay.close();
+  });
+
+  it("broadcasts a peer's state message to other peers in the same room", async () => {
+    const alice = await openSocket(url);
+    const bob = await openSocket(url);
+    const bobReceived = collectMessages(bob);
+    // Both peers identify themselves first.
+    alice.send(JSON.stringify({ type: "hello", senderId: "alice", displayName: "Alice" }));
+    bob.send(JSON.stringify({ type: "hello", senderId: "bob", displayName: "Bob" }));
+    await wait(30);
+
+    alice.send(
+      JSON.stringify({
+        type: "state",
+        seq: 1,
+        senderId: "alice",
+        payload: { v: 1, config: {}, tokens: [], terrain: [] },
+      }),
+    );
+    await wait(30);
+
+    const stateMsgs = bobReceived.filter((m) => m.type === "state");
+    expect(stateMsgs).toHaveLength(1);
+    expect(stateMsgs[0].senderId).toBe("alice");
+
+    alice.close();
+    bob.close();
+  });
+
+  it("stamps the bound senderId — peers cannot spoof another peer's id", async () => {
+    const alice = await openSocket(url);
+    const bob = await openSocket(url);
+    const bobReceived = collectMessages(bob);
+    alice.send(JSON.stringify({ type: "hello", senderId: "alice", displayName: "Alice" }));
+    bob.send(JSON.stringify({ type: "hello", senderId: "bob", displayName: "Bob" }));
+    await wait(30);
+
+    // Alice claims her message is from Bob. Server must overwrite.
+    alice.send(
+      JSON.stringify({
+        type: "state",
+        seq: 1,
+        senderId: "bob",
+        payload: { v: 1, config: {}, tokens: [], terrain: [] },
+      }),
+    );
+    await wait(30);
+
+    const stateMsgs = bobReceived.filter((m) => m.type === "state");
+    expect(stateMsgs).toHaveLength(1);
+    expect(stateMsgs[0].senderId).toBe("alice"); // server-stamped, not "bob"
+
+    alice.close();
+    bob.close();
+  });
+
+  it("drops peer-originated presence messages (only the server emits presence)", async () => {
+    const alice = await openSocket(url);
+    const bob = await openSocket(url);
+    const bobReceived = collectMessages(bob);
+    alice.send(JSON.stringify({ type: "hello", senderId: "alice", displayName: "Alice" }));
+    bob.send(JSON.stringify({ type: "hello", senderId: "bob", displayName: "Bob" }));
+    await wait(30);
+
+    // Clear presence broadcasts triggered by the helloes above.
+    const baselinePresence = bobReceived.filter((m) => m.type === "presence").length;
+
+    // Alice tries to inject a fake presence list.
+    alice.send(
+      JSON.stringify({
+        type: "presence",
+        peers: [{ id: "fake-evil-id", displayName: "Hacker" }],
+      }),
+    );
+    await wait(30);
+
+    const presenceMsgs = bobReceived.filter((m) => m.type === "presence");
+    expect(presenceMsgs.length).toBe(baselinePresence);
+    // And in particular, nothing claims the fake id.
+    for (const p of presenceMsgs) {
+      for (const peer of p.peers) {
+        expect(peer.id).not.toBe("fake-evil-id");
+      }
+    }
+
+    alice.close();
+    bob.close();
+  });
+
+  it("hello-id collisions silently refuse the second connection's claim", async () => {
+    const alice1 = await openSocket(url);
+    const alice2 = await openSocket(url);
+    const alice2Received = collectMessages(alice2);
+    alice1.send(JSON.stringify({ type: "hello", senderId: "alice", displayName: "A1" }));
+    // alice2 also claims "alice" — server should ignore.
+    alice2.send(JSON.stringify({ type: "hello", senderId: "alice", displayName: "A2" }));
+    await wait(30);
+
+    // alice2 is still unbound, so any state it sends gets dropped.
+    alice2.send(
+      JSON.stringify({
+        type: "state",
+        seq: 1,
+        senderId: "alice",
+        payload: { v: 1, config: {}, tokens: [], terrain: [] },
+      }),
+    );
+    await wait(30);
+
+    // alice2 should NOT see its own state echoed (relay never broadcasts to
+    // sender) and presence should never list two "alice" entries.
+    const presence = alice2Received.filter((m) => m.type === "presence");
+    for (const p of presence) {
+      const aliceCount = p.peers.filter((peer) => peer.id === "alice").length;
+      expect(aliceCount).toBeLessThanOrEqual(1);
+    }
+
+    alice1.close();
+    alice2.close();
+  });
+
+  it("drops messages from peers who haven't sent hello yet", async () => {
+    const alice = await openSocket(url);
+    const bob = await openSocket(url);
+    const bobReceived = collectMessages(bob);
+    bob.send(JSON.stringify({ type: "hello", senderId: "bob", displayName: "Bob" }));
+    await wait(30);
+
+    // Alice never sent hello — her state must NOT be forwarded.
+    alice.send(
+      JSON.stringify({
+        type: "state",
+        seq: 1,
+        senderId: "alice",
+        payload: { v: 1, config: {}, tokens: [], terrain: [] },
+      }),
+    );
+    await wait(30);
+
+    expect(bobReceived.filter((m) => m.type === "state")).toHaveLength(0);
+
+    alice.close();
+    bob.close();
+  });
+
+  it("ignores garbage payloads safely", async () => {
+    const alice = await openSocket(url);
+    const bob = await openSocket(url);
+    const bobReceived = collectMessages(bob);
+    alice.send(JSON.stringify({ type: "hello", senderId: "alice", displayName: "Alice" }));
+    bob.send(JSON.stringify({ type: "hello", senderId: "bob", displayName: "Bob" }));
+    await wait(30);
+    const baseline = bobReceived.length;
+
+    alice.send("not json");
+    alice.send(JSON.stringify(null));
+    alice.send(JSON.stringify({ no: "type field" }));
+    alice.send(JSON.stringify({ type: "unknown-message" }));
+    await wait(30);
+
+    // None of those should have produced any new traffic to Bob.
+    expect(bobReceived.length).toBe(baseline);
+
+    alice.close();
+    bob.close();
+  });
+
+  it("isolates rooms — a peer in room A does not see room B traffic", async () => {
+    const a = await openSocket(`ws://127.0.0.1:${relay.port}/room/A`);
+    const b = await openSocket(`ws://127.0.0.1:${relay.port}/room/B`);
+    const bReceived = collectMessages(b);
+    a.send(JSON.stringify({ type: "hello", senderId: "alice", displayName: "Alice" }));
+    b.send(JSON.stringify({ type: "hello", senderId: "bob", displayName: "Bob" }));
+    await wait(30);
+    const baseline = bReceived.length;
+
+    a.send(
+      JSON.stringify({
+        type: "state",
+        seq: 1,
+        senderId: "alice",
+        payload: { v: 1, config: {}, tokens: [], terrain: [] },
+      }),
+    );
+    await wait(30);
+
+    expect(bReceived.length).toBe(baseline);
+
+    a.close();
+    b.close();
+  });
+});

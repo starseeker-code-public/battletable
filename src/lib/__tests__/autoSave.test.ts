@@ -1,7 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
-import { __runAutoSaveNow, AUTOSAVE_DRAFT_NAME } from "../autoSave";
+import {
+  __isAutoSaveInFlight,
+  __runAutoSaveNow,
+  __runAutoSaveSafelyNow,
+  AUTOSAVE_DRAFT_NAME,
+} from "../autoSave";
 import { useCanvasStore } from "@/store/canvasStore";
 import { useSettingsStore } from "@/store/settingsStore";
 import { useSyncStore } from "@/store/syncStore";
@@ -115,5 +120,25 @@ describe("auto-save scheduler (immediate trigger)", () => {
     useSyncStore.setState({ applyingRemote: true });
     await __runAutoSaveNow();
     expect(useSavedBoardsStore.getState().boards).toHaveLength(0);
+  });
+
+  it("safe runner serializes concurrent invocations (no duplicate drafts)", async () => {
+    useSettingsStore.getState().setAutoSaveEnabled(true);
+    useCanvasStore.getState().placeToken({ x: 5, y: 5 });
+    // Fire two safe runners back to back. The second must NOT start a parallel
+    // save; it either waits for the first OR sets the rerun flag (which spawns
+    // a third run after the first finishes).
+    const a = __runAutoSaveSafelyNow();
+    expect(__isAutoSaveInFlight()).toBe(true);
+    const b = __runAutoSaveSafelyNow();
+    await Promise.all([a, b]);
+    // The spawned rerun is fire-and-forget via `void`; wait for it.
+    let safety = 0;
+    while (__isAutoSaveInFlight() && safety++ < 100) {
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    expect(__isAutoSaveInFlight()).toBe(false);
+    // The critical assertion: never two "Auto-save draft" rows.
+    expect(useSavedBoardsStore.getState().boards).toHaveLength(1);
   });
 });

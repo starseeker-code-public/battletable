@@ -1,22 +1,63 @@
 import Dexie, { type Table } from "dexie";
-import type { SavedBoard } from "@/types/board";
+import type { BackgroundImage, SavedBoard } from "@/types/board";
 
 /**
- * IndexedDB-backed persistence for saved boards. Replaces the localStorage
- * implementation we used in Phases 1-4 — localStorage's ~5 MB origin quota
- * is too tight once a board carries a calibrated photo overlay.
+ * IndexedDB-backed persistence for saved boards.
  *
- * Schema is deliberately minimal: a single `boards` object store keyed by
- * `id`, with `updatedAt` indexed for "most recent first" ordering.
+ * Schema v2 splits the (potentially-large) `background` image data URL into a
+ * second `backgrounds` table keyed by the board id. The main `boards` table
+ * therefore stays cheap to read — listing the Saved-boards page no longer
+ * pulls every photo overlay off disk just to render thumbnails. The full
+ * record (with background) is reassembled via `getBoard()` only when the
+ * user actually opens a board.
+ *
+ * The v1 → v2 upgrade splits any existing background data URL out of the
+ * boards table and into its new home. No data is lost.
  */
+
+interface BoardRecord extends Omit<SavedBoard, "background"> {
+  /** Hint flag used in v2+ to know whether to look up a backgrounds row. */
+  hasBackground?: boolean;
+}
+
+interface BackgroundRecord {
+  /** Primary key === board id. */
+  id: string;
+  data: BackgroundImage;
+}
+
 export class BattleTableDb extends Dexie {
-  boards!: Table<SavedBoard, string>;
+  boards!: Table<BoardRecord, string>;
+  backgrounds!: Table<BackgroundRecord, string>;
 
   constructor(dbName = "battletable") {
     super(dbName);
     this.version(1).stores({
       boards: "id, updatedAt",
     });
+    this.version(2)
+      .stores({
+        boards: "id, updatedAt",
+        backgrounds: "id",
+      })
+      .upgrade(async (tx) => {
+        const boardsTable = tx.table<SavedBoard & { hasBackground?: boolean }, string>(
+          "boards",
+        );
+        const backgroundsTable = tx.table<BackgroundRecord, string>("backgrounds");
+        const all = await boardsTable.toArray();
+        for (const board of all) {
+          if (board.background) {
+            await backgroundsTable.put({ id: board.id, data: board.background });
+          }
+          // Strip the inline background; flag presence for fast existence checks.
+          const { background, ...rest } = board;
+          await boardsTable.put({
+            ...rest,
+            hasBackground: background != null,
+          } as BoardRecord);
+        }
+      });
   }
 }
 
@@ -32,43 +73,89 @@ export const __setDbForTests = (db: BattleTableDb | null): void => {
   _db = db;
 };
 
-export const listBoards = async (): Promise<SavedBoard[]> => {
-  const all = await getDb().boards.orderBy("updatedAt").reverse().toArray();
-  return all;
-};
-
 /** Saved-board projection that excludes the (potentially-large) background image. */
-export type SavedBoardLite = Omit<SavedBoard, "background">;
+export type SavedBoardLite = Omit<SavedBoard, "background"> & {
+  hasBackground?: boolean;
+};
 
 /**
- * Lightweight listing used by the Saved-boards page and the Load dialog. Drops
- * the `background` data URL (which can be ~1 MB per board) so we don't haul
- * megabytes of image data into memory just to render a thumbnail grid. The
- * full record is fetched via `getBoard()` only when the user opens a board.
+ * Lightweight listing — the boards table no longer carries the background
+ * payload, so this is a pure projection of disk records.
  */
 export const listBoardsLite = async (): Promise<SavedBoardLite[]> => {
-  const all = await listBoards();
-  return all.map(({ background: _bg, ...rest }) => rest);
+  return getDb().boards.orderBy("updatedAt").reverse().toArray();
 };
 
+/** Full SavedBoard record, re-joined with its background if present. */
 export const getBoard = async (id: string): Promise<SavedBoard | undefined> => {
-  return getDb().boards.get(id);
+  const db = getDb();
+  const board = await db.boards.get(id);
+  if (!board) return undefined;
+  let background: BackgroundImage | undefined;
+  if (board.hasBackground) {
+    const row = await db.backgrounds.get(id);
+    background = row?.data;
+  }
+  const { hasBackground: _hb, ...rest } = board;
+  return background ? { ...rest, background } : rest;
 };
 
+/**
+ * Persist a SavedBoard. The background, if any, is written to the
+ * backgrounds table; the boards table only stores a presence flag.
+ */
 export const putBoard = async (board: SavedBoard): Promise<void> => {
-  await getDb().boards.put(board);
+  const db = getDb();
+  const { background, ...rest } = board;
+  await db.transaction("rw", db.boards, db.backgrounds, async () => {
+    await db.boards.put({ ...rest, hasBackground: background != null });
+    if (background) {
+      await db.backgrounds.put({ id: board.id, data: background });
+    } else {
+      await db.backgrounds.delete(board.id);
+    }
+  });
 };
 
 export const deleteBoard = async (id: string): Promise<void> => {
-  await getDb().boards.delete(id);
+  const db = getDb();
+  await db.transaction("rw", db.boards, db.backgrounds, async () => {
+    await db.boards.delete(id);
+    await db.backgrounds.delete(id);
+  });
+};
+
+/**
+ * Patch shape for `updateBoardFields`. `background` is intentionally
+ * `BackgroundImage | null` (not optional / undefined): callers pass `null`
+ * to explicitly clear the background, pass a value to replace it, or omit
+ * the key entirely to leave it untouched. Distinguishing absent-from-patch
+ * vs nulled is what makes "clear my photo" expressible.
+ */
+export type BoardUpdatePatch = Partial<Omit<SavedBoard, "background">> & {
+  background?: BackgroundImage | null;
 };
 
 export const updateBoardFields = async (
   id: string,
-  patch: Partial<SavedBoard>,
+  patch: BoardUpdatePatch,
 ): Promise<void> => {
-  // Dexie's `update` accepts a partial; we also bump updatedAt for ordering.
-  await getDb().boards.update(id, { ...patch, updatedAt: Date.now() });
+  const db = getDb();
+  const { background, ...rest } = patch;
+  await db.transaction("rw", db.boards, db.backgrounds, async () => {
+    if (Object.keys(rest).length > 0) {
+      await db.boards.update(id, { ...rest, updatedAt: Date.now() });
+    }
+    // `undefined` means "don't touch"; explicit `null` means "clear".
+    if (background === undefined) return;
+    if (background) {
+      await db.backgrounds.put({ id, data: background });
+      await db.boards.update(id, { hasBackground: true });
+    } else {
+      await db.backgrounds.delete(id);
+      await db.boards.update(id, { hasBackground: false });
+    }
+  });
 };
 
 const LEGACY_STORAGE_KEY = "battletable.boards";
@@ -90,7 +177,6 @@ export const migrateLegacyLocalStorage = async (): Promise<number> => {
   try {
     parsed = JSON.parse(raw) as LegacyShape;
   } catch {
-    // garbage payload — drop it
     localStorage.removeItem(LEGACY_STORAGE_KEY);
     return 0;
   }
@@ -99,7 +185,8 @@ export const migrateLegacyLocalStorage = async (): Promise<number> => {
     localStorage.removeItem(LEGACY_STORAGE_KEY);
     return 0;
   }
-  await getDb().boards.bulkPut(legacyBoards);
+  // Use putBoard (not bulkPut) so backgrounds land in the right table.
+  for (const board of legacyBoards) await putBoard(board);
   localStorage.removeItem(LEGACY_STORAGE_KEY);
   return legacyBoards.length;
 };

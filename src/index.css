@@ -39,14 +39,27 @@ textarea:focus-visible {
   outline-offset: 1px;
 }
 
-/* Respect the OS motion preference for any CSS transitions we add later. */
+/* Respect the OS motion preference for any CSS transitions we add later.
+   Scoped to the chrome (buttons, links, dialogs) so the canvas's Konva-rendered
+   layer keeps its own transition logic — react-konva manages animations via
+   requestAnimationFrame, not CSS, and a global override has historically
+   confused some Konva HUD elements. */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  :where(
+    button,
+    a,
+    [role="button"],
+    [role="dialog"],
+    [role="dialog"] *,
+    input,
+    select,
+    textarea
+  ) {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+  :root {
     scroll-behavior: auto !important;
   }
 }

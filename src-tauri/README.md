@@ -74,3 +74,9 @@ npm run tauri build
   uninstalling the desktop app drops your boards. A "Export all" toolbar
   action that writes `.btb.json` files to disk via the Tauri filesystem API
   would close this gap.
+- **IndexedDB schema v1 → v2 migration runs on first launch after upgrade.**
+  Phase 16 split the photo overlay into its own Dexie table so listing the
+  Saved-boards page no longer pulls every photo off disk. Existing user data
+  is migrated by Dexie's `upgrade()` hook on first open of the new build —
+  visibly slower than usual on a board collection with many photos. A fresh
+  install never sees this; the migration is idempotent and runs at most once.

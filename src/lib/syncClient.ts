@@ -14,15 +14,27 @@ const RECONNECT_MAX_MS = 15000;
 
 interface ConnectionHandle {
   socket: WebSocket;
+  url: string;
   unsubscribeCanvas: () => void;
   outboundTimer: number | null;
   /** Cleared on `disconnect()`. */
   alive: boolean;
 }
 
+// Module-level singletons: BattleTable supports exactly one active sync
+// connection at a time. If concurrent rooms in a single tab are ever a
+// requirement, this state needs to move onto the handle and these globals
+// need to become a Map keyed by handle id.
 let active: ConnectionHandle | null = null;
 let reconnectDelayMs = RECONNECT_INITIAL_MS;
 let intentionalDisconnect = false;
+/**
+ * The URL the user most recently asked to connect to. Used by reconnect
+ * timers to verify they're still relevant — if the user disconnected and
+ * reconnected to a different room, the stale timer must not resurrect the
+ * old URL.
+ */
+let activeUrl: string | null = null;
 
 const sendOnce = (socket: WebSocket, msg: SyncMessage) => {
   if (socket.readyState !== WebSocket.OPEN) return;
@@ -37,7 +49,6 @@ const scheduleOutbound = (handle: ConnectionHandle) => {
     if (!handle.alive) return;
     if (handle.socket.readyState !== WebSocket.OPEN) return;
     const syncState = useSyncStore.getState();
-    if (syncState.applyingRemote) return;
     const canvasState = useCanvasStore.getState();
     const seq = syncState.bumpOutboundSeq();
     sendOnce(
@@ -54,10 +65,22 @@ const scheduleOutbound = (handle: ConnectionHandle) => {
 };
 
 const subscribeToCanvasState = (handle: ConnectionHandle): (() => void) => {
-  // Subscribe to history bumps — `pushHistory` updates `historyIndex` on every
-  // committed change. Cheap and avoids deep equality checks.
+  // Subscribe to history bumps. Two gates:
+  //   1. Skip when the change came from an inbound remote message — otherwise
+  //      each peer echoes the state back and seqs climb forever. This check
+  //      runs at SUBSCRIBE time, not at TIMER time, because applyingRemote is
+  //      cleared in a microtask before the 250 ms debounce fires.
+  //   2. Skip when the historyIndex AND lastHistoryTimestamp both match prev
+  //      — bursts that collapse via pushHistoryGrouped keep historyIndex
+  //      stable but bump the timestamp.
   return useCanvasStore.subscribe((s, prev) => {
-    if (s.historyIndex === prev.historyIndex) return;
+    if (
+      s.historyIndex === prev.historyIndex &&
+      s.lastHistoryTimestamp === prev.lastHistoryTimestamp
+    ) {
+      return;
+    }
+    if (useSyncStore.getState().applyingRemote) return;
     scheduleOutbound(handle);
   });
 };
@@ -94,6 +117,9 @@ const scheduleReconnect = (url: string) => {
   reconnectDelayMs = Math.min(reconnectDelayMs * 2, RECONNECT_MAX_MS);
   window.setTimeout(() => {
     if (intentionalDisconnect) return;
+    // The user may have disconnected then reconnected to a different room
+    // while we waited — only resurrect this URL if it's still the one in use.
+    if (activeUrl !== null && activeUrl !== url) return;
     connect(url, useSyncStore.getState().displayName).catch(() => {
       // surfaced via setStatus inside connect()
     });
@@ -103,6 +129,7 @@ const scheduleReconnect = (url: string) => {
 export const connect = async (url: string, displayName: string): Promise<void> => {
   disconnect(); // ensure single connection
   intentionalDisconnect = false;
+  activeUrl = url;
   const sync = useSyncStore.getState();
   sync.setDisplayName(displayName);
   sync.setLastUrl(url);
@@ -118,6 +145,7 @@ export const connect = async (url: string, displayName: string): Promise<void> =
 
   const handle: ConnectionHandle = {
     socket,
+    url,
     unsubscribeCanvas: () => {},
     outboundTimer: null,
     alive: true,
@@ -161,6 +189,7 @@ const teardown = (handle: ConnectionHandle) => {
 
 export const disconnect = (): void => {
   intentionalDisconnect = true;
+  activeUrl = null;
   if (!active) return;
   const handle = active;
   try {
