@@ -5,6 +5,7 @@ import { router } from "./routes";
 import { registerServiceWorker } from "./pwa";
 import { initSavedBoardsStore } from "./store/savedBoardsStore";
 import { initAutoSave } from "./lib/autoSave";
+import { initThemeSync } from "./lib/uiTheme";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import "./index.css";
 
@@ -24,3 +25,4 @@ createRoot(rootEl).render(
 registerServiceWorker();
 void initSavedBoardsStore();
 initAutoSave();
+initThemeSync();

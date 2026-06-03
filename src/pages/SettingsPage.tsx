@@ -8,10 +8,12 @@ export const SettingsPage = () => {
   const rosterToken = useSettingsStore((s) => s.rosterToken);
   const useMockRoster = useSettingsStore((s) => s.useMockRoster);
   const autoSaveEnabled = useSettingsStore((s) => s.autoSaveEnabled);
+  const theme = useSettingsStore((s) => s.theme);
   const setRosterHost = useSettingsStore((s) => s.setRosterHost);
   const setRosterToken = useSettingsStore((s) => s.setRosterToken);
   const setUseMockRoster = useSettingsStore((s) => s.setUseMockRoster);
   const setAutoSaveEnabled = useSettingsStore((s) => s.setAutoSaveEnabled);
+  const setTheme = useSettingsStore((s) => s.setTheme);
 
   const hostError = useMemo(() => {
     if (rosterHost.trim() === "") return null;
@@ -27,6 +29,67 @@ export const SettingsPage = () => {
     <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-6 text-slate-200">
       <h1 className="text-lg font-semibold">Settings</h1>
 
+      <section className="space-y-2 rounded-md bg-slate-900/60 p-4 text-sm">
+        <h2 className="text-sm font-semibold text-slate-100">Appearance</h2>
+        <p className="text-xs text-slate-400">
+          Auto (default) follows the local clock: light between 08:30 and 19:30,
+          dark the rest of the day. Pin Dark or Light to opt out. The canvas
+          itself keeps its colours either way.
+        </p>
+        <div
+          role="radiogroup"
+          aria-label="Theme"
+          className="inline-flex overflow-hidden rounded-md ring-1 ring-slate-700"
+        >
+          <button
+            type="button"
+            role="radio"
+            aria-checked={theme === "auto"}
+            onClick={() => setTheme("auto")}
+            title="Follow the local clock — light 08:30 to 19:30, dark otherwise"
+            className={[
+              "px-3 py-1 text-xs",
+              theme === "auto"
+                ? "bg-amber-500 text-slate-900"
+                : "bg-slate-800 text-slate-200 hover:bg-slate-700",
+            ].join(" ")}
+          >
+            🕒 Auto
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={theme === "dark"}
+            onClick={() => setTheme("dark")}
+            title="Pin the chrome to dark mode"
+            className={[
+              "px-3 py-1 text-xs",
+              theme === "dark"
+                ? "bg-amber-500 text-slate-900"
+                : "bg-slate-800 text-slate-200 hover:bg-slate-700",
+            ].join(" ")}
+          >
+            🌙 Dark
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={theme === "light"}
+            onClick={() => setTheme("light")}
+            title="Pin the chrome to light mode"
+            className={[
+              "px-3 py-1 text-xs",
+              theme === "light"
+                ? "bg-amber-500 text-slate-900"
+                : "bg-slate-800 text-slate-200 hover:bg-slate-700",
+            ].join(" ")}
+          >
+            ☀ Light
+          </button>
+        </div>
+      </section>
+
+      <div className="grid grid-cols-1 gap-3 min-[1080px]:grid-cols-2">
       <section className="space-y-3 rounded-md bg-slate-900/60 p-4 text-sm">
         <h2 className="text-sm font-semibold text-slate-100">PP4 Roster integration</h2>
         <p className="text-xs text-slate-400">
@@ -189,6 +252,7 @@ export const SettingsPage = () => {
           </li>
         </ul>
       </section>
+      </div>
     </div>
   );
 };

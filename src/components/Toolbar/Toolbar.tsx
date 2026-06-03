@@ -182,6 +182,8 @@ export const Toolbar = ({
         <button
           type="button"
           onClick={onNew}
+          title="Clear the canvas and start a fresh untitled board"
+          aria-label="New board"
           className="rounded-md bg-slate-800 px-2 py-1 text-xs hover:bg-slate-700"
         >
           New
@@ -189,6 +191,8 @@ export const Toolbar = ({
         <button
           type="button"
           onClick={onGenerator}
+          title="Generate a balanced, randomised terrain layout"
+          aria-label="Open battlefield generator"
           className="rounded-md bg-amber-600 px-2 py-1 text-xs text-slate-50 hover:bg-amber-500"
         >
           Generate
@@ -196,6 +200,8 @@ export const Toolbar = ({
         <button
           type="button"
           onClick={onMission}
+          title="Apply a deployment map and pick a primary mission"
+          aria-label="Open mission dialog"
           className="rounded-md bg-cyan-600 px-2 py-1 text-xs text-slate-50 hover:bg-cyan-500"
         >
           Mission
@@ -203,6 +209,8 @@ export const Toolbar = ({
         <button
           type="button"
           onClick={onBackground}
+          title="Import a photo of your real board and calibrate inches-to-pixels"
+          aria-label="Open photo overlay"
           className="rounded-md bg-indigo-600 px-2 py-1 text-xs text-slate-50 hover:bg-indigo-500"
         >
           Photo
@@ -220,14 +228,15 @@ export const Toolbar = ({
                   ? "bg-red-600 hover:bg-red-500"
                   : "bg-slate-700 hover:bg-slate-600",
           ].join(" ")}
+          aria-label="Multiplayer sync"
           title={
             syncStatus === "connected"
-              ? "Multiplayer: connected"
+              ? "Multiplayer: connected — click to manage the room"
               : syncStatus === "connecting"
-                ? "Multiplayer: connecting"
+                ? "Multiplayer: connecting — click to manage the room"
                 : syncStatus === "error"
-                  ? "Multiplayer: error (click to reconnect)"
-                  : "Multiplayer: disconnected"
+                  ? "Multiplayer: error — click to reconnect"
+                  : "Multiplayer: disconnected — click to join or host a room"
           }
         >
           Sync
@@ -235,6 +244,8 @@ export const Toolbar = ({
         <button
           type="button"
           onClick={onRoster}
+          title="Import a unit list from PP4 Roster and drop tokens onto the board"
+          aria-label="Import roster"
           className="rounded-md bg-fuchsia-600 px-2 py-1 text-xs text-slate-50 hover:bg-fuchsia-500"
         >
           Roster
@@ -242,6 +253,8 @@ export const Toolbar = ({
         <button
           type="button"
           onClick={onSave}
+          title="Save the current board to IndexedDB (with a name)"
+          aria-label="Save board"
           className="rounded-md bg-emerald-600 px-2 py-1 text-xs text-slate-50 hover:bg-emerald-500"
         >
           Save
@@ -249,6 +262,8 @@ export const Toolbar = ({
         <button
           type="button"
           onClick={onLoad}
+          title="Open a previously saved board from IndexedDB"
+          aria-label="Load board"
           className="rounded-md bg-sky-600 px-2 py-1 text-xs text-slate-50 hover:bg-sky-500"
         >
           Load
@@ -256,6 +271,8 @@ export const Toolbar = ({
         <button
           type="button"
           onClick={onExport}
+          title="Copy the board as JSON to share or back up"
+          aria-label="Export board as JSON"
           className="rounded-md bg-slate-800 px-2 py-1 text-xs hover:bg-slate-700"
         >
           Export
@@ -263,6 +280,8 @@ export const Toolbar = ({
         <button
           type="button"
           onClick={onImport}
+          title="Paste exported JSON to restore a board"
+          aria-label="Import board from JSON"
           className="rounded-md bg-slate-800 px-2 py-1 text-xs hover:bg-slate-700"
         >
           Import
@@ -270,6 +289,8 @@ export const Toolbar = ({
         <button
           type="button"
           onClick={onExportPng}
+          title="Download a PNG snapshot of the current canvas"
+          aria-label="Export canvas as PNG"
           className="rounded-md bg-slate-800 px-2 py-1 text-xs hover:bg-slate-700"
         >
           PNG
