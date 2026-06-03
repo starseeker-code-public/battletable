@@ -155,6 +155,34 @@ Static SPA. `npm run build` writes to `dist/`. Wired for **Cloudflare Pages**:
 GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs
 typecheck + lint + tests + build on push/PR, plus a separate Playwright job.
 
+### Netlify
+
+Netlify natively supports the same [`_redirects`](public/_redirects) and
+[`_headers`](public/_headers) files used for Cloudflare Pages, so no extra
+config files are needed in the repo. Set the build via the Netlify dashboard
+under **Site configuration → Build & deploy → Continuous deployment**:
+
+| Setting | Value |
+|---|---|
+| Base directory | _(leave blank)_ |
+| Build command | `npm run build` |
+| Publish directory | `dist` |
+| Functions directory | _(leave blank)_ |
+
+Then under **Site configuration → Environment variables**:
+
+| Key | Value |
+|---|---|
+| `NODE_VERSION` | `20` |
+
+> **Multiplayer (WebSockets) does not work on Netlify.** The relay in
+> [`tools/sync-server.js`](tools/sync-server.js) is a long-lived WebSocket
+> server; Netlify Functions are HTTP-only with short execution limits and
+> Edge Functions don't support WebSockets either. The single-player app
+> ships fine — multiplayer is opt-in. If you need it, host the relay on a
+> service that supports persistent connections (Fly.io, Render, Railway,
+> a small VPS) and point the in-app Sync dialog at that URL.
+
 ## Keyboard shortcuts
 
 | Key | Action |
