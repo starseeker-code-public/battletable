@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Minimal BattleTable multiplayer relay (CLI entrypoint).
+// Minimal Tacticum multiplayer relay (CLI entrypoint).
 //
 // Run with:
 //   npm install --no-save ws
@@ -25,7 +25,7 @@ const port = (() => {
 })();
 
 const relay = createSyncRelay(port);
-console.log(`[relay] BattleTable sync relay listening on ws://localhost:${relay.port}`);
+console.log(`[relay] Tacticum sync relay listening on ws://localhost:${relay.port}`);
 console.log(`[relay] connect from the app with: ws://localhost:${relay.port}/room/<id>`);
 
 const shutdown = async () => {

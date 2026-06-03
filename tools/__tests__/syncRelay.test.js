@@ -250,7 +250,7 @@ describe("sync relay (integration)", () => {
     await relay.close();
     relay = createSyncRelay(0, {
       quiet: true,
-      allowedOrigins: ["https://battletable.example"],
+      allowedOrigins: ["https://tacticum.example"],
     });
     await wait(20);
     const u = `ws://127.0.0.1:${relay.port}/room/origin`;
@@ -271,14 +271,14 @@ describe("sync relay (integration)", () => {
     await relay.close();
     relay = createSyncRelay(0, {
       quiet: true,
-      allowedOrigins: ["https://battletable.example"],
+      allowedOrigins: ["https://tacticum.example"],
     });
     await wait(20);
     const u = `ws://127.0.0.1:${relay.port}/room/origin-ok`;
     // Mixed-case Origin must still match — RFC 6454 lowercase normalisation
     // happens in clients, but we defend in depth.
     const outcome = await new Promise((resolve) => {
-      const ws = new WebSocket(u, { headers: { Origin: "https://BattleTable.Example" } });
+      const ws = new WebSocket(u, { headers: { Origin: "https://Tacticum.Example" } });
       ws.on("open", () => {
         ws.close();
         resolve("opened");

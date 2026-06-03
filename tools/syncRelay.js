@@ -1,4 +1,4 @@
-// Reusable BattleTable multiplayer relay.
+// Reusable Tacticum multiplayer relay.
 //
 // Exposes `createSyncRelay(port)` which boots a `WebSocketServer` on the
 // given port (0 = random) and returns `{ port, close() }`. The relay logic
@@ -12,7 +12,7 @@ import { WebSocketServer } from "ws";
 // re-broadcast (presence delivers the info to other peers instead).
 const PEER_BROADCAST_TYPES = new Set(["state", "chat"]);
 
-// Defaults for the per-connection guards. Sized for the BattleTable client's
+// Defaults for the per-connection guards. Sized for the Tacticum client's
 // typical traffic: state messages debounced at 250 ms upstream means ≤ 4/s
 // of state plus the occasional chat — 30/s leaves plenty of headroom while
 // stopping a flood at ~30× normal. Background photos aren't synced (see
@@ -26,7 +26,7 @@ const DEFAULT_RATE_PER_SECOND = 30;
  * - `quiet`: suppress connection log lines (used in tests).
  * - `allowedOrigins`: list of permitted `Origin` headers, matched
  *   case-insensitively. `null` (default) means accept any origin — fine for
- *   `localhost`. Set to e.g. `["https://battletable.example"]` when running
+ *   `localhost`. Set to e.g. `["https://tacticum.example"]` when running
  *   the relay on a public host that should only serve a known deployment.
  * - `maxMessageBytes`: per-frame size cap, enforced by `ws` at the protocol
  *   layer. Frames over this size are dropped before the message event fires.

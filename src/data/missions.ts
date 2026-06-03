@@ -151,7 +151,7 @@ export const DEPLOYMENT_MAP_INDEX: Record<string, DeploymentMap> = Object.fromEn
 
 /**
  * Tournament primaries shipped with the GW Leviathan / Pariah Nexus chapter
- * packs. These are descriptive only — BattleTable doesn't score; it just
+ * packs. These are descriptive only — Tacticum doesn't score; it just
  * tells the user what the primary asks for so they can plan around it.
  */
 export interface PrimaryMission {

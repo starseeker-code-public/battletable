@@ -38,7 +38,7 @@ npm run tauri build
 ## What's configured
 
 - **`tauri.conf.json`**: window 1280×800 (min 960×640), product name
-  "Tacticum", identifier `com.battletable.app`. CSP is locked down to
+  "Tacticum", identifier `com.tacticum.app`. CSP is locked down to
   `default-src 'self'; img-src 'self' data: blob:; style-src 'self'
   'unsafe-inline'; font-src 'self' data:; connect-src 'self' https:;`. Tighten
   `connect-src` once you know your Roster host.

@@ -1,12 +1,12 @@
 [package]
-name = "battletable"
+name = "tacticum"
 version = "1.0.0"
-description = "BattleTable desktop wrap"
-authors = ["BattleTable contributors"]
+description = "Tacticum desktop wrap"
+authors = ["Tacticum contributors"]
 edition = "2021"
 
 [lib]
-name = "battletable_lib"
+name = "tacticum_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

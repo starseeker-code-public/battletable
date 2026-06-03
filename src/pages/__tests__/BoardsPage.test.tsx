@@ -4,7 +4,7 @@ import { IDBFactory } from "fake-indexeddb";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { BoardsPage } from "../BoardsPage";
-import { BattleTableDb, __setDbForTests, putBoard } from "@/lib/boardDb";
+import { TacticumDb, __setDbForTests, putBoard } from "@/lib/boardDb";
 import { initSavedBoardsStore, useSavedBoardsStore } from "@/store/savedBoardsStore";
 import { useSettingsStore } from "@/store/settingsStore";
 import type { SavedBoard } from "@/types/board";
@@ -33,7 +33,7 @@ const makeBoard = (id: string, name: string, updatedAt: number): SavedBoard => (
 describe("BoardsPage bulk selection", () => {
   beforeEach(async () => {
     globalThis.indexedDB = new IDBFactory();
-    __setDbForTests(new BattleTableDb(`boards-page-${Math.random()}`));
+    __setDbForTests(new TacticumDb(`boards-page-${Math.random()}`));
     localStorage.clear();
     useSavedBoardsStore.setState({
       boards: [],

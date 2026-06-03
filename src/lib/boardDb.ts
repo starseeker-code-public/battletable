@@ -26,11 +26,11 @@ interface BackgroundRecord {
   data: BackgroundImage;
 }
 
-export class BattleTableDb extends Dexie {
+export class TacticumDb extends Dexie {
   boards!: Table<BoardRecord, string>;
   backgrounds!: Table<BackgroundRecord, string>;
 
-  constructor(dbName = "battletable") {
+  constructor(dbName = "tacticum") {
     super(dbName);
     this.version(1).stores({
       boards: "id, updatedAt",
@@ -61,15 +61,15 @@ export class BattleTableDb extends Dexie {
   }
 }
 
-let _db: BattleTableDb | null = null;
+let _db: TacticumDb | null = null;
 
-export const getDb = (): BattleTableDb => {
-  if (!_db) _db = new BattleTableDb();
+export const getDb = (): TacticumDb => {
+  if (!_db) _db = new TacticumDb();
   return _db;
 };
 
 /** Test-only: inject a fresh DB instance (e.g. backed by fake-indexeddb). */
-export const __setDbForTests = (db: BattleTableDb | null): void => {
+export const __setDbForTests = (db: TacticumDb | null): void => {
   _db = db;
 };
 

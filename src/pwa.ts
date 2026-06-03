@@ -8,11 +8,11 @@ export const registerServiceWorker = (): void => {
     immediate: true,
     onOfflineReady() {
       window.dispatchEvent(
-        new CustomEvent("battletable:pwa-ready", { detail: { offlineReady: true } }),
+        new CustomEvent("tacticum:pwa-ready", { detail: { offlineReady: true } }),
       );
     },
     onNeedRefresh() {
-      window.dispatchEvent(new CustomEvent("battletable:pwa-update"));
+      window.dispatchEvent(new CustomEvent("tacticum:pwa-update"));
     },
   });
 };

@@ -93,7 +93,7 @@ const dismissOnboarding = async (page: Page): Promise<void> => {
   await expect(button).toBeHidden();
 };
 
-test.describe("BattleTable smoke", () => {
+test.describe("Tacticum smoke", () => {
   test("places tokens + terrain, saves, reloads, restores identical state", async ({
     page,
   }) => {

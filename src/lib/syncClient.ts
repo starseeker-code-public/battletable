@@ -21,7 +21,7 @@ interface ConnectionHandle {
   alive: boolean;
 }
 
-// Module-level singletons: BattleTable supports exactly one active sync
+// Module-level singletons: Tacticum supports exactly one active sync
 // connection at a time. If concurrent rooms in a single tab are ever a
 // requirement, this state needs to move onto the handle and these globals
 // need to become a Map keyed by handle id.

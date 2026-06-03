@@ -50,7 +50,7 @@ export const useSettingsStore = create<SettingsStore>()(
       setTheme: (theme) => set({ theme }),
     }),
     {
-      name: "battletable.settings",
+      name: "tacticum.settings",
       storage: createJSONStorage(() => localStorage),
       version: 1,
     },

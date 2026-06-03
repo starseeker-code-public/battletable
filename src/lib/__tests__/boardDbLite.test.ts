@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
 import {
-  BattleTableDb,
+  TacticumDb,
   __setDbForTests,
   deleteBoard,
   getBoard,
@@ -48,7 +48,7 @@ const boardWithBg = (id: string, hasBg: boolean): SavedBoard => ({
 describe("schema v2 — split backgrounds table", () => {
   beforeEach(() => {
     globalThis.indexedDB = new IDBFactory();
-    __setDbForTests(new BattleTableDb(`battletable-lite-${Math.random()}`));
+    __setDbForTests(new TacticumDb(`tacticum-lite-${Math.random()}`));
   });
 
   afterEach(() => {
@@ -126,7 +126,7 @@ describe("schema v2 — split backgrounds table", () => {
 describe("migrateLegacyLocalStorage (schema v2 aware)", () => {
   beforeEach(() => {
     globalThis.indexedDB = new IDBFactory();
-    __setDbForTests(new BattleTableDb(`battletable-migrate-${Math.random()}`));
+    __setDbForTests(new TacticumDb(`tacticum-migrate-${Math.random()}`));
     localStorage.clear();
   });
 

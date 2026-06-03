@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
 import {
-  BattleTableDb,
+  TacticumDb,
   __setDbForTests,
   deleteBoard,
   listBoardsLite,
@@ -37,7 +37,7 @@ describe("boardDb (Dexie + fake-indexeddb)", () => {
   beforeEach(() => {
     // Fresh IDB factory per test so writes don't leak between tests.
     globalThis.indexedDB = new IDBFactory();
-    __setDbForTests(new BattleTableDb(`battletable-test-${Math.random()}`));
+    __setDbForTests(new TacticumDb(`tacticum-test-${Math.random()}`));
     localStorage.clear();
   });
 
@@ -81,7 +81,7 @@ describe("boardDb (Dexie + fake-indexeddb)", () => {
 describe("migrateLegacyLocalStorage", () => {
   beforeEach(() => {
     globalThis.indexedDB = new IDBFactory();
-    __setDbForTests(new BattleTableDb(`battletable-migrate-${Math.random()}`));
+    __setDbForTests(new TacticumDb(`tacticum-migrate-${Math.random()}`));
     localStorage.clear();
   });
 

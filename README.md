@@ -120,7 +120,7 @@ The photo overlay is deliberately **not synced** — each peer loads their own.
 |---|---|---|
 | Saved boards (tokens + terrain) | IndexedDB → `boards` table | Schema v2 |
 | Photo overlays | IndexedDB → `backgrounds` table (split) | Loaded only on Open |
-| User settings | `localStorage` (`battletable.settings`) | Persisted via `zustand/persist` |
+| User settings | `localStorage` (`tacticum.settings`) | Persisted via `zustand/persist` |
 | In-flight canvas state | Zustand memory only | Lost on tab close unless auto-save is on |
 
 ## Testing
@@ -187,32 +187,6 @@ it any time via the `?` button in the header.
 - [`src/store/canvasStore.ts`](src/store/canvasStore.ts) — central state, history grouping, mission overlays, etc.
 - [`src-tauri/`](src-tauri/) — Tauri 2 desktop wrap (config only; never built — see its own README).
 - [`tools/sync-server.js`](tools/sync-server.js) — minimal multiplayer relay.
-
-## Status
-
-All five brief phases shipped. Eleven post-brief phases shipped on top:
-rules-edition switching, IndexedDB persistence, CI + E2E + mobile gestures,
-bundle splitting + Cloudflare deploy, error boundary + dialog accessibility,
-save-over + image compression + marquee select, history grouping, boards-page
-search/sort + auto-save, status badge + sort persistence + inline rename,
-bulk delete + lightweight listing + LOS perf + reduced-motion + onboarding,
-echo-loop fix + grouped-history subscription gate + sync-server hardening +
-split background table. A final polish pass (phase 17) added the changelog,
-a tightened `BoardUpdatePatch` type on the boards store, single-room
-documentation + an auto-save concurrency guard, end-to-end relay integration
-tests under [`tools/__tests__/`](tools/__tests__/), and bumped the package
-and Tauri config to 1.0.0.
-
-`npm test` runs ~235 tests across ~32 files (unit + component + Node-side
-relay integration) plus 4 Playwright tests. TypeScript strict, ESLint clean.
-
-## Changelog
-
-Release notes live in [`CHANGELOG.md`](CHANGELOG.md). The 1.0.0 entry
-summarises everything that shipped across the brief's phases 1–5 and the
-twelve post-brief phases that followed, plus the known limitations
-(unverified Tauri build, 11th-edition placeholders, etc.). Per-phase
-detail is in commit messages — `git log --oneline` is the cleanest read.
 
 ## ToDo
 

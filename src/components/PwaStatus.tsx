@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 
 declare global {
   interface WindowEventMap {
-    "battletable:pwa-ready": CustomEvent<{ offlineReady: boolean }>;
-    "battletable:pwa-update": CustomEvent;
+    "tacticum:pwa-ready": CustomEvent<{ offlineReady: boolean }>;
+    "tacticum:pwa-update": CustomEvent;
   }
 }
 
@@ -23,11 +23,11 @@ export const PwaStatus = () => {
       }
     };
     const onUpdate = () => setNeedsRefresh(true);
-    window.addEventListener("battletable:pwa-ready", onReady);
-    window.addEventListener("battletable:pwa-update", onUpdate);
+    window.addEventListener("tacticum:pwa-ready", onReady);
+    window.addEventListener("tacticum:pwa-update", onUpdate);
     return () => {
-      window.removeEventListener("battletable:pwa-ready", onReady);
-      window.removeEventListener("battletable:pwa-update", onUpdate);
+      window.removeEventListener("tacticum:pwa-ready", onReady);
+      window.removeEventListener("tacticum:pwa-update", onUpdate);
     };
   }, []);
 

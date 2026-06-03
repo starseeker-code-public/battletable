@@ -63,7 +63,7 @@ const objectiveTerrain = (boardId: string, p: Vec2, idx: number): Terrain => ({
 });
 
 /**
- * Translate a deployment map into the terrain pieces BattleTable needs to
+ * Translate a deployment map into the terrain pieces Tacticum needs to
  * render the mission: two deployment-zone overlays and five objective markers.
  */
 export const missionToTerrain = (

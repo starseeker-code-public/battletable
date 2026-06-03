@@ -12,14 +12,14 @@ import { useSettingsStore } from "@/store/settingsStore";
 import { useSyncStore } from "@/store/syncStore";
 import { useAutoSaveStatusStore } from "@/store/autoSaveStatusStore";
 import {
-  BattleTableDb,
+  TacticumDb,
   __setDbForTests,
 } from "@/lib/boardDb";
 import { initSavedBoardsStore, useSavedBoardsStore } from "@/store/savedBoardsStore";
 
 const reset = async () => {
   globalThis.indexedDB = new IDBFactory();
-  __setDbForTests(new BattleTableDb(`battletable-autosave-${Math.random()}`));
+  __setDbForTests(new TacticumDb(`tacticum-autosave-${Math.random()}`));
   localStorage.clear();
   useCanvasStore.getState().resetBoard();
   useSettingsStore.setState({ autoSaveEnabled: false });

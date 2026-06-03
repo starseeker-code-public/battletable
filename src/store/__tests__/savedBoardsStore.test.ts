@@ -5,7 +5,7 @@ import {
   initSavedBoardsStore,
   useSavedBoardsStore,
 } from "../savedBoardsStore";
-import { BattleTableDb, __setDbForTests } from "@/lib/boardDb";
+import { TacticumDb, __setDbForTests } from "@/lib/boardDb";
 import type { BoardConfig } from "@/types/board";
 
 const cfg: BoardConfig = {
@@ -33,7 +33,7 @@ const resetStore = () => {
 describe("savedBoardsStore (Dexie-backed)", () => {
   beforeEach(async () => {
     globalThis.indexedDB = new IDBFactory();
-    __setDbForTests(new BattleTableDb(`battletable-store-${Math.random()}`));
+    __setDbForTests(new TacticumDb(`tacticum-store-${Math.random()}`));
     localStorage.clear();
     resetStore();
     await initSavedBoardsStore();
@@ -108,7 +108,7 @@ describe("savedBoardsStore (Dexie-backed)", () => {
 describe("initSavedBoardsStore migration", () => {
   beforeEach(() => {
     globalThis.indexedDB = new IDBFactory();
-    __setDbForTests(new BattleTableDb(`battletable-init-${Math.random()}`));
+    __setDbForTests(new TacticumDb(`tacticum-init-${Math.random()}`));
     localStorage.clear();
     resetStore();
   });

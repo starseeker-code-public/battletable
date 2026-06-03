@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { BoardConfig, Terrain, Token } from "@/types/board";
 
 /**
- * Wire protocol for the BattleTable real-time multiplayer relay.
+ * Wire protocol for the Tacticum real-time multiplayer relay.
  *
  * The model is intentionally minimal: each peer broadcasts the full
  * canvas state on every change (debounced upstream) and last-write-wins.
