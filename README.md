@@ -123,10 +123,6 @@ The photo overlay is deliberately **not synced** — each peer loads their own.
 | User settings | `localStorage` (`battletable.settings`) | Persisted via `zustand/persist` |
 | In-flight canvas state | Zustand memory only | Lost on tab close unless auto-save is on |
 
-The Phase 7 migration (legacy localStorage → IndexedDB) runs idempotently on
-every boot. The Phase 16 v1 → v2 schema upgrade (split backgrounds out of
-the main table) runs once via Dexie's `upgrade()` hook.
-
 ## Testing
 
 ```bash
