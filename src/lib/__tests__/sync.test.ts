@@ -63,17 +63,61 @@ describe("sync protocol", () => {
   });
 
   it("acceptStatePayload rejects malformed payloads", () => {
-    type Payload = Parameters<typeof acceptStatePayload>[0];
-    expect(
-      acceptStatePayload({ v: SYNC_PROTOCOL_VERSION } as unknown as Payload),
-    ).toBeNull();
+    expect(acceptStatePayload({ v: SYNC_PROTOCOL_VERSION })).toBeNull();
     expect(
       acceptStatePayload({
         v: SYNC_PROTOCOL_VERSION,
         config,
         tokens: "nope",
         terrain: [],
-      } as unknown as Payload),
+      }),
     ).toBeNull();
+  });
+
+  it("acceptStatePayload rejects a state with structurally bad tokens", () => {
+    // A peer sending a token whose position field is a string (rather than a
+    // {x: number, y: number}) must NOT land in the canvas store.
+    const malformed = {
+      v: SYNC_PROTOCOL_VERSION,
+      config,
+      tokens: [
+        {
+          id: "t-1",
+          boardId: "b",
+          position: "lol",
+          rotation: 0,
+          baseSize: "32mm-round",
+          faction: "votann",
+          unitName: "Hearthkyn",
+          side: "blue",
+        },
+      ],
+      terrain: [],
+    };
+    expect(acceptStatePayload(malformed)).toBeNull();
+  });
+
+  it("acceptStatePayload accepts unknown enum values for forward-compat", () => {
+    // An 11ed peer sending a faction the current client doesn't know about
+    // must still be accepted — the wire schema validates structural shape
+    // (string), not the in-app TS union.
+    const futurePayload = {
+      v: SYNC_PROTOCOL_VERSION,
+      config,
+      tokens: [
+        {
+          id: "t-1",
+          boardId: "b",
+          position: { x: 1, y: 1 },
+          rotation: 0,
+          baseSize: "32mm-round",
+          faction: "future-edition-faction",
+          unitName: "Mystery Unit",
+          side: "blue",
+        },
+      ],
+      terrain: [],
+    };
+    expect(acceptStatePayload(futurePayload)).not.toBeNull();
   });
 });

@@ -78,6 +78,31 @@ describe("savedBoardsStore (Dexie-backed)", () => {
     const result = await useSavedBoardsStore.getState().importFromJson("not json");
     expect(result).toBeNull();
   });
+
+  it("update patches the cached row in place without a full refresh", async () => {
+    await useSavedBoardsStore.getState().save("Initial", cfg, [], []);
+    const board = useSavedBoardsStore.getState().boards[0];
+    const beforeRef = useSavedBoardsStore.getState().boards;
+
+    await useSavedBoardsStore.getState().update(board.id, { name: "Renamed" });
+
+    // The cache entry should be the renamed copy without the full array
+    // having been replaced by a fresh DB read (we only assert the patched
+    // field — the in-place mapping itself is what skips the refresh).
+    expect(useSavedBoardsStore.getState().boards[0].name).toBe("Renamed");
+    expect(useSavedBoardsStore.getState().boards[0].id).toBe(board.id);
+    expect(useSavedBoardsStore.getState().boards).not.toBe(beforeRef);
+  });
+
+  it("save with isAutoDraft persists the flag onto the saved board", async () => {
+    const board = await useSavedBoardsStore
+      .getState()
+      .save("Auto-save draft", cfg, [], [], "Auto-save", undefined, undefined, true);
+    expect(board.isAutoDraft).toBe(true);
+    // And it round-trips via loadFull.
+    const loaded = await useSavedBoardsStore.getState().loadFull(board.id);
+    expect(loaded?.isAutoDraft).toBe(true);
+  });
 });
 
 describe("initSavedBoardsStore migration", () => {

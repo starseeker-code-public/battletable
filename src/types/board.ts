@@ -152,6 +152,13 @@ export interface SavedBoard {
   background?: BackgroundImage;
   notes?: string;
   thumbnail?: string;
+  /**
+   * Marks the single record the auto-save scheduler reuses when the canvas
+   * has no `currentBoardSourceId` yet. Identified by this flag rather than
+   * the user-visible name so that a manually-named board can't be silently
+   * overwritten by the auto-saver.
+   */
+  isAutoDraft?: boolean;
   createdAt: number;
   updatedAt: number;
 }

@@ -55,7 +55,18 @@ export const useSyncStore = create<SyncStore>((set, get) => ({
     set({ status, errorMessage: error ?? (status === "error" ? "unknown error" : null) }),
   setLastUrl: (lastUrl) => set({ lastUrl }),
   setDisplayName: (displayName) => set({ displayName }),
-  setPeers: (peers) => set({ peers }),
+  setPeers: (peers) =>
+    set((s) => {
+      // Drop inboundSeq entries for peers that just left so a reconnecting
+      // peer that picks a fresh selfId never gets shadowed by their old
+      // counter, and so the dict can't grow forever across a long session.
+      const activeIds = new Set(peers.map((p) => p.id));
+      const nextInbound: Record<string, number> = {};
+      for (const id of Object.keys(s.inboundSeq)) {
+        if (activeIds.has(id)) nextInbound[id] = s.inboundSeq[id];
+      }
+      return { peers, inboundSeq: nextInbound };
+    }),
   bumpOutboundSeq: () => {
     const next = get().outboundSeq + 1;
     set({ outboundSeq: next });

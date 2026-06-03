@@ -1,9 +1,12 @@
 import { ulid } from "ulid";
-import type { Terrain, TerrainKind, Vec2 } from "@/types/board";
+import { BASE_SIZE_IN, type Terrain, type TerrainKind, type Vec2 } from "@/types/board";
 import { circleToPolygon, polygonBounds } from "./geometry";
 import type { DeploymentMap } from "@/data/missions";
 
-const OBJECTIVE_RADIUS_IN = 0.787; // 40mm round
+// Objective markers in 10ed are 40mm rounds; derive radius from the single
+// source of truth so the 11ed audit (see brief §16) only needs to change
+// BASE_SIZE_IN if GW resizes them.
+const OBJECTIVE_RADIUS_IN = BASE_SIZE_IN["40mm-round"].w / 2;
 
 /**
  * Convert an absolute-coordinate polygon to a centroid + local polygon pair,

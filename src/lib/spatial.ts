@@ -10,7 +10,7 @@ interface BushItem extends WorldTerrain {
   maxY: number;
 }
 
-class TerrainBush extends RBush<BushItem> {}
+export class TerrainBush extends RBush<BushItem> {}
 
 export const buildTerrainIndex = (items: WorldTerrain[]): TerrainBush => {
   const bush = new TerrainBush();

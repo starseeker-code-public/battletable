@@ -39,9 +39,11 @@ export const pointInPolygon = (p: Vec2, polygon: Vec2[]): boolean => {
   for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
     const pi = polygon[i];
     const pj = polygon[j];
+    // The outer `pi.y > p.y !== pj.y > p.y` short-circuit guarantees
+    // pj.y !== pi.y, so the divisor cannot be zero here.
     const intersect =
       pi.y > p.y !== pj.y > p.y &&
-      p.x < ((pj.x - pi.x) * (p.y - pi.y)) / (pj.y - pi.y + 0) + pi.x;
+      p.x < ((pj.x - pi.x) * (p.y - pi.y)) / (pj.y - pi.y) + pi.x;
     if (intersect) inside = !inside;
   }
   return inside;

@@ -209,6 +209,61 @@ describe("sync relay (integration)", () => {
     bob.close();
   });
 
+  it("drops messages over the rate limit", async () => {
+    // Spin up a relay with a tight 5/s budget so a burst of 12 messages is
+    // forced to overflow; assert that the other peer receives only a subset.
+    await relay.close();
+    relay = createSyncRelay(0, { quiet: true, ratePerSecond: 5 });
+    await wait(20);
+    const tightUrl = `ws://127.0.0.1:${relay.port}/room/rate`;
+    const alice = await openSocket(tightUrl);
+    const bob = await openSocket(tightUrl);
+    const bobReceived = collectMessages(bob);
+    alice.send(JSON.stringify({ type: "hello", senderId: "alice", displayName: "Alice" }));
+    bob.send(JSON.stringify({ type: "hello", senderId: "bob", displayName: "Bob" }));
+    await wait(30);
+    const baseline = bobReceived.filter((m) => m.type === "state").length;
+
+    for (let i = 0; i < 12; i++) {
+      alice.send(
+        JSON.stringify({
+          type: "state",
+          seq: i,
+          senderId: "alice",
+          payload: { v: 1, config: {}, tokens: [], terrain: [] },
+        }),
+      );
+    }
+    await wait(60);
+
+    const got = bobReceived.filter((m) => m.type === "state").length - baseline;
+    expect(got).toBeGreaterThan(0);
+    expect(got).toBeLessThan(12);
+    alice.close();
+    bob.close();
+  });
+
+  it("refuses connections whose Origin is not in the allowlist", async () => {
+    await relay.close();
+    relay = createSyncRelay(0, {
+      quiet: true,
+      allowedOrigins: ["https://battletable.example"],
+    });
+    await wait(20);
+    const u = `ws://127.0.0.1:${relay.port}/room/origin`;
+    // Connect with a disallowed origin and expect an error / close.
+    const reject = await new Promise((resolve) => {
+      const ws = new WebSocket(u, { headers: { Origin: "https://evil.example" } });
+      ws.on("open", () => {
+        ws.close();
+        resolve("opened");
+      });
+      ws.on("error", () => resolve("error"));
+      ws.on("unexpected-response", () => resolve("rejected"));
+    });
+    expect(reject).not.toBe("opened");
+  });
+
   it("isolates rooms — a peer in room A does not see room B traffic", async () => {
     const a = await openSocket(`ws://127.0.0.1:${relay.port}/room/A`);
     const b = await openSocket(`ws://127.0.0.1:${relay.port}/room/B`);

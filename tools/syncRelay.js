@@ -12,8 +12,42 @@ import { WebSocketServer } from "ws";
 // re-broadcast (presence delivers the info to other peers instead).
 const PEER_BROADCAST_TYPES = new Set(["state", "chat"]);
 
-export const createSyncRelay = (port = 5180, { quiet = false } = {}) => {
-  const wss = new WebSocketServer({ port });
+// Defaults for the per-connection guards. Sized for the BattleTable client's
+// typical traffic: state messages debounced at 250 ms upstream means ≤ 4/s
+// of state plus the occasional chat — 30/s leaves plenty of headroom while
+// stopping a flood at ~30× normal.
+const DEFAULT_MAX_MESSAGE_BYTES = 256 * 1024; // a full state with photos? still bounded; >> normal
+const DEFAULT_RATE_PER_SECOND = 30;
+
+/**
+ * Start a multiplayer relay on `port` (0 = random). Options:
+ *
+ * - `quiet`: suppress connection log lines (used in tests).
+ * - `allowedOrigins`: list of permitted `Origin` headers. `null` (default)
+ *   means accept any origin — fine for `localhost`. Set to e.g.
+ *   `["https://battletable.example"]` when running the relay on a public
+ *   host that should only serve a known deployment.
+ * - `maxMessageBytes`: per-frame size cap. Oversized messages are dropped.
+ * - `ratePerSecond`: per-connection message ceiling, refilled continuously.
+ *   Excess messages are silently dropped.
+ */
+export const createSyncRelay = (
+  port = 5180,
+  {
+    quiet = false,
+    allowedOrigins = null,
+    maxMessageBytes = DEFAULT_MAX_MESSAGE_BYTES,
+    ratePerSecond = DEFAULT_RATE_PER_SECOND,
+  } = {},
+) => {
+  const verifyClient =
+    allowedOrigins != null
+      ? ({ origin }, cb) => {
+          if (origin && allowedOrigins.includes(origin)) cb(true);
+          else cb(false, 403, "Origin not allowed");
+        }
+      : undefined;
+  const wss = new WebSocketServer({ port, verifyClient, maxPayload: maxMessageBytes });
 
   /** room id -> Map<WebSocket, {id, displayName}> */
   const rooms = new Map();
@@ -42,11 +76,31 @@ export const createSyncRelay = (port = 5180, { quiet = false } = {}) => {
     const room = req.url || "/";
     if (!rooms.has(room)) rooms.set(room, new Map());
     const peers = rooms.get(room);
+    // Token bucket: starts full, refills at `ratePerSecond` per second up to
+    // the same cap. `consume()` returns false when over budget so the message
+    // can be dropped.
+    const bucket = { tokens: ratePerSecond, lastRefill: Date.now() };
+    const consume = () => {
+      const nowMs = Date.now();
+      const elapsed = nowMs - bucket.lastRefill;
+      if (elapsed > 0) {
+        bucket.tokens = Math.min(ratePerSecond, bucket.tokens + (elapsed * ratePerSecond) / 1000);
+        bucket.lastRefill = nowMs;
+      }
+      if (bucket.tokens < 1) return false;
+      bucket.tokens -= 1;
+      return true;
+    };
     peers.set(ws, { id: null, displayName: null });
 
     if (!quiet) console.log(`[relay] +peer ${room} (${peers.size} now)`);
 
     ws.on("message", (data) => {
+      // Reject oversized frames before parsing. `maxPayload` on the server
+      // also enforces this at the protocol layer, but defending here keeps
+      // the JSON.parse off the hot path if `ws` ever loosens that.
+      if (data.length > maxMessageBytes) return;
+      if (!consume()) return;
       let parsed;
       try {
         parsed = JSON.parse(data.toString());

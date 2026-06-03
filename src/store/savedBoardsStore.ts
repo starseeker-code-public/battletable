@@ -44,11 +44,16 @@ export interface SavedBoardsStore {
     notes?: string,
     thumbnail?: string,
     background?: BackgroundImage | null,
+    /** Tag the new record as the auto-save draft (see SavedBoard.isAutoDraft). */
+    isAutoDraft?: boolean,
   ) => Promise<SavedBoard>;
   update: (
     id: string,
     patch: Partial<
-      Pick<SavedBoard, "name" | "notes" | "thumbnail" | "config" | "tokens" | "terrain">
+      Pick<
+        SavedBoard,
+        "name" | "notes" | "thumbnail" | "config" | "tokens" | "terrain" | "isAutoDraft"
+      >
     > & {
       /**
        * Pass `null` to explicitly clear the saved photo overlay, or a
@@ -98,7 +103,7 @@ export const useSavedBoardsStore = create<SavedBoardsStore>((set, get) => ({
     }
   },
 
-  save: async (name, config, tokens, terrain, notes, thumbnail, background) => {
+  save: async (name, config, tokens, terrain, notes, thumbnail, background, isAutoDraft) => {
     const now = Date.now();
     const board: SavedBoard = {
       id: ulid(),
@@ -112,6 +117,7 @@ export const useSavedBoardsStore = create<SavedBoardsStore>((set, get) => ({
       background: background ?? undefined,
       notes,
       thumbnail,
+      isAutoDraft: isAutoDraft ? true : undefined,
       createdAt: now,
       updatedAt: now,
     };
@@ -127,9 +133,22 @@ export const useSavedBoardsStore = create<SavedBoardsStore>((set, get) => ({
   update: async (id, patch) => {
     try {
       await updateBoardFields(id, patch);
-      // Refresh the affected row in cache. A full refresh is cheap enough
-      // since we typically have <100 saved boards.
-      await get().refresh();
+      // Patch the cached row in place rather than re-reading the whole
+      // boards table. Auto-save calls update() every few seconds, so the
+      // round-trip to Dexie added up. Background is omitted from the lite
+      // cache (the data URL lives in its own table); we only flip the
+      // hasBackground presence flag when the patch touched it.
+      const { background, ...restPatch } = patch;
+      const now = Date.now();
+      set((s) => ({
+        boards: s.boards.map((b) => {
+          if (b.id !== id) return b;
+          const next: SavedBoardLite = { ...b, ...restPatch, updatedAt: now };
+          if (background !== undefined) next.hasBackground = background != null;
+          return next;
+        }),
+        error: null,
+      }));
     } catch (e) {
       handleError(set, e);
     }

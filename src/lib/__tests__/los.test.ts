@@ -76,4 +76,29 @@ describe("computeLos", () => {
     const result = computeLos(a, b, [passable]);
     expect(result.status).toBe("fully-visible");
   });
+
+  it("recomputes correctly when the terrain array reference changes", () => {
+    const a = tokenAt("a", 5, 10);
+    const b = tokenAt("b", 25, 10);
+    const wall = blockingWall(15, 10, 4, 20);
+
+    // First call with terrain present: hidden.
+    const blocked = computeLos(a, b, [wall]);
+    expect(blocked.status).toBe("hidden");
+
+    // New array (terrain removed) — the cache MUST NOT serve the stale entry
+    // since the new reference produces a fresh empty index.
+    const clear = computeLos(a, b, []);
+    expect(clear.status).toBe("fully-visible");
+  });
+
+  it("returns identical results across calls with the same terrain reference", () => {
+    const a = tokenAt("a", 5, 10);
+    const b = tokenAt("b", 25, 10);
+    const terrain = [blockingWall(15, 10, 4, 20)];
+    const first = computeLos(a, b, terrain);
+    const second = computeLos(a, b, terrain);
+    expect(second.status).toBe(first.status);
+    expect(second.blockedCount).toBe(first.blockedCount);
+  });
 });

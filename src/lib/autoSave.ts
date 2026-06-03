@@ -83,14 +83,19 @@ const runSave = async (): Promise<void> => {
       return;
     }
 
-    // No source yet — reuse a single dedicated draft entry so we don't
-    // accumulate dozens of "Auto-save draft" rows.
-    const existingDraft = savedStore.boards.find((b) => b.name === AUTOSAVE_DRAFT_NAME);
+    // No source yet — reuse the single record tagged isAutoDraft. We also
+    // fall back to matching by the legacy name string so users with a draft
+    // saved before the flag existed don't end up with two drafts; when found
+    // by name we backfill the flag in the same update.
+    const existingDraft =
+      savedStore.boards.find((b) => b.isAutoDraft) ??
+      savedStore.boards.find((b) => b.name === AUTOSAVE_DRAFT_NAME);
     if (existingDraft) {
       await savedStore.update(existingDraft.id, {
         config: canvas.boardConfig,
         tokens,
         terrain,
+        ...(existingDraft.isAutoDraft ? {} : { isAutoDraft: true }),
       });
       canvas.setCurrentBoardSourceId(existingDraft.id);
       status.markSaved(AUTOSAVE_DRAFT_NAME);
@@ -104,6 +109,7 @@ const runSave = async (): Promise<void> => {
       "Auto-save",
       undefined,
       canvas.background,
+      true,
     );
     canvas.setCurrentBoardSourceId(created.id);
     status.markSaved(AUTOSAVE_DRAFT_NAME);

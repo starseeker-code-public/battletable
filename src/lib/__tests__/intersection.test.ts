@@ -32,6 +32,14 @@ describe("pointInPolygon", () => {
   it("returns false for an exterior point", () => {
     expect(pointInPolygon({ x: 5, y: 5 }, square)).toBe(false);
   });
+  it("does not throw when the polygon has horizontal edges", () => {
+    // The pj.y === pi.y short-circuit must keep the divisor safe; this
+    // characterises the documented "edge-on-vertex is undefined" behaviour
+    // but asserts it does not blow up. The square's bottom edge runs from
+    // y=0 to y=0; sampling at y=0 must produce a defined boolean.
+    expect(() => pointInPolygon({ x: 2, y: 0 }, square)).not.toThrow();
+    expect(typeof pointInPolygon({ x: 2, y: 0 }, square)).toBe("boolean");
+  });
 });
 
 describe("segmentIntersectsPolygon", () => {

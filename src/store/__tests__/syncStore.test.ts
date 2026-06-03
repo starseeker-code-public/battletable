@@ -31,4 +31,18 @@ describe("syncStore", () => {
     useSyncStore.getState().setStatus("error", "boom");
     expect(useSyncStore.getState().errorMessage).toBe("boom");
   });
+
+  it("setPeers drops inboundSeq entries for peers that just left", () => {
+    useSyncStore.getState().recordInboundSeq("peer-a", 5);
+    useSyncStore.getState().recordInboundSeq("peer-b", 7);
+    expect(Object.keys(useSyncStore.getState().inboundSeq).sort()).toEqual([
+      "peer-a",
+      "peer-b",
+    ]);
+
+    // peer-b leaves, only peer-a remains in the presence broadcast.
+    useSyncStore.getState().setPeers([{ id: "peer-a", displayName: "A" }]);
+
+    expect(useSyncStore.getState().inboundSeq).toEqual({ "peer-a": 5 });
+  });
 });

@@ -1,8 +1,26 @@
 import { BASE_SIZE_IN, type Terrain, type Token, type Vec2 } from "@/types/board";
 import { bakeTerrain, segmentIntersectsPolygon } from "./intersection";
-import { buildTerrainIndex, queryAlongSegment } from "./spatial";
+import { buildTerrainIndex, queryAlongSegment, type TerrainBush } from "./spatial";
 
 export const SAMPLE_COUNT = 9;
+
+/**
+ * Cache of the baked-and-indexed blocker geometry, keyed by the terrain array
+ * reference. canvasStore replaces the `terrain` array on every mutation
+ * (filter / spread), so a new identity reliably means "rebuild"; mouse-drag
+ * recomputes on the same identity reuse the cache. The WeakMap lets GC
+ * reclaim the entry when the old array is no longer referenced.
+ */
+const indexCache = new WeakMap<Terrain[], TerrainBush>();
+
+const indexFor = (terrain: Terrain[]): TerrainBush => {
+  const cached = indexCache.get(terrain);
+  if (cached) return cached;
+  const blockers = terrain.filter((t) => t.blocksLos).map(bakeTerrain);
+  const built = buildTerrainIndex(blockers);
+  indexCache.set(terrain, built);
+  return built;
+};
 
 export interface LosRay {
   from: Vec2;
@@ -54,8 +72,7 @@ export const computeLos = (
   target: Token,
   terrain: Terrain[],
 ): LosResult => {
-  const blockers = terrain.filter((t) => t.blocksLos).map(bakeTerrain);
-  const index = buildTerrainIndex(blockers);
+  const index = indexFor(terrain);
 
   const shooterPts = sampleTokenPerimeter(shooter);
   const targetPts = sampleTokenPerimeter(target);
